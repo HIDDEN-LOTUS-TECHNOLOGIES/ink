@@ -470,7 +470,7 @@ function parseTraitsJson(data) {
   for (const key of keys) {
     if (!isPlainObject(data[key])) return emptyTraits('Traits object values must be objects.');
   }
-  const malformed = other.map((key) => ({ value: key, index: keys.indexOf(key) + 1, source: 'traits' }));
+  const malformed = other.map((key) => ({ value: key, index: keys.indexOf(key) + 1, source: 'traits', reason: inscriptionIdProblem(key) }));
   const rows = keys.map((key, index) => {
     const inner = idField(data[key]);
     const innerId = inner == null ? '' : String(inner);

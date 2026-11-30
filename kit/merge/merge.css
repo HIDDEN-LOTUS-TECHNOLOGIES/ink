@@ -1,4 +1,5 @@
-#report{max-width:42rem}
+#report{max-width:42rem;overflow-wrap:anywhere}
+#issues{overflow-wrap:anywhere}
 #report .warn{margin:.2rem 0 .8rem;padding:.7rem .8rem;color:#e7d38a;border:1px solid #e7d38a}
 #report .warn p{margin:.15rem 0}
 #summary.warn{color:#e7d38a}

@@ -277,6 +277,29 @@ test('JSON trait arrays and id-keyed objects join on inscription id', () => {
   assert.equal(keyed.items[1].t.Hat, 'none');
 });
 
+test('a bad key on a keyed traits object records why it is not an inscription id', () => {
+  const bad = `${'c'.repeat(64)}i01`;
+  const result = merged(`${A}\n`, JSON.stringify({
+    [A]: { name: 'Aye', Hat: 'cap' },
+    [bad]: { name: 'Nope', Hat: 'x' },
+  }));
+  const row = result.report.malformedIds.find((item) => item.value === bad);
+  assert.ok(row);
+  assert.equal(row.source, 'traits');
+  assert.equal(row.reason, 'index has a leading zero');
+  const plain = merged(`${A}\n`, JSON.stringify({
+    [A]: { name: 'Aye', Hat: 'cap' },
+    'not-an-id': { name: 'Nope', Hat: 'x' },
+  }));
+  assert.equal(plain.report.malformedIds.find((item) => item.value === 'not-an-id').reason, 'not an inscription id');
+});
+
+test('the merge report and issue list wrap long ids', () => {
+  const css = read('kit/merge/merge.css');
+  assert.match(css, /#report\{[^}]*overflow-wrap:anywhere/);
+  assert.match(css, /#issues\{[^}]*overflow-wrap:anywhere/);
+});
+
 test('a number-keyed traits object joins by number and warns', () => {
   const result = merged(`${A}\n${B}\n`, JSON.stringify({
     2: { name: 'Two', Hat: 'brim' },
