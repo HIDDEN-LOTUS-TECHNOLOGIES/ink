@@ -7,7 +7,6 @@ import { MetadataValidator } from '../metadataValidator.js';
 import {
   HEADERLESS_WARNING,
   INDEX_WARNING,
-  INSCRIPTION_ID_RE,
   NAME_FALLBACK_NOTE,
   NUMBER_WARNING,
   ORDER_WARNING,
@@ -35,14 +34,46 @@ function merged(idsText, traitsText) {
   return result;
 }
 
-test('inscription ids are 64 lowercase hex chars, an i, and a decimal index', () => {
-  assert.equal(INSCRIPTION_ID_RE.test(A), true);
-  assert.equal(INSCRIPTION_ID_RE.test(id('a', 10)), true);
-  assert.equal(INSCRIPTION_ID_RE.test(`${'a'.repeat(63)}i0`), false);
-  assert.equal(INSCRIPTION_ID_RE.test(`${'A'.repeat(64)}i0`), false);
-  assert.equal(INSCRIPTION_ID_RE.test(`${'a'.repeat(64)}I0`), false);
-  assert.equal(INSCRIPTION_ID_RE.test(`${'a'.repeat(64)}i`), false);
-  assert.equal(INSCRIPTION_ID_RE.test(`${A} `), false);
+test('leading-zero and over-u32 indexes are malformed in every download', () => {
+  const leading = `${'a'.repeat(64)}i01`;
+  const over = `${'b'.repeat(64)}i4294967296`;
+  const result = merged(`${leading}\n${B}\n`, 'name,Hat\nOne,cap\nTwo,brim\n');
+  assert.equal(result.report.matched, 1);
+  assert.equal(result.report.malformedIds.length, 1);
+  assert.equal(result.report.malformedIds[0].reason, 'index has a leading zero');
+  assert.deepEqual(result.items.map((item) => item.id), [B]);
+  assert.deepEqual(result.outputs.inscriptions.map((row) => row.id), [B]);
+  assert.deepEqual(result.outputs.magicEden.map((row) => row.id), [B]);
+  assert.equal(result.outputs.idsTxt, `${B}\n`);
+  assert.match(result.report.unpaired[0].message, /One left unpaired/);
+
+  const tooBig = merged(`${over}\n${B}\n`, 'name,Hat\nOne,cap\nTwo,brim\n');
+  assert.equal(tooBig.report.malformedIds[0].reason, 'index does not fit in u32');
+  assert.deepEqual(tooBig.outputs.inscriptions.map((row) => row.id), [B]);
+  assert.deepEqual(tooBig.outputs.magicEden.map((row) => row.id), [B]);
+  assert.equal(tooBig.outputs.idsTxt, `${B}\n`);
+});
+
+test('an uppercase id is normalized and a mixed-case repeat is a duplicate', () => {
+  const upper = `${'A'.repeat(64)}i0`;
+  const result = merged(`${upper}\n${A}\n${B}\n`, 'name,Hat\nOne,cap\nTwo,brim\nThree,ribbon\n');
+  assert.equal(result.report.malformedIds.length, 0);
+  assert.deepEqual(result.report.duplicateIds, [{ id: A, count: 2, source: 'ids' }]);
+  assert.deepEqual(result.items.map((item) => [item.id, item.name, item.t.Hat]), [
+    [A, 'One', 'cap'],
+    [B, 'Three', 'ribbon'],
+  ]);
+  assert.deepEqual(result.outputs.inscriptions.map((row) => row.id), [A, B]);
+  assert.deepEqual(result.outputs.magicEden.map((row) => row.id), [A, B]);
+  assert.equal(result.outputs.idsTxt, `${A}\n${B}\n`);
+  assert.equal(result.report.unpaired[0].message, `ids row 2 ${A}: trait row 2 Two left unpaired`);
+
+  const matched = merged(`${A}\n`, `id,name,Hat\n${upper},One,cap\n`);
+  assert.equal(matched.report.mode, 'id');
+  assert.equal(matched.report.malformedIds.length, 0);
+  assert.equal(matched.items[0].id, A);
+  assert.equal(matched.items[0].name, 'One');
+  assert.equal(matched.outputs.magicEden[0].id, A);
 });
 
 test('ids file accepts lines, a JSON array of ids, and objects with an id', () => {
@@ -106,16 +137,16 @@ test('duplicate ids are reported once and the first trait row wins', () => {
 });
 
 test('malformed inscription ids are reported and left out of the merge', () => {
-  const upper = `${'A'.repeat(64)}i0`;
   const short = `${'a'.repeat(63)}i0`;
-  const result = merged(`${A}\n${upper}\n${short}\n${B}\n`, `id,Hat\n${A},cap\n${upper},nope\nnot-an-id,nope\n${B},none\n`);
+  const result = merged(`${A}\n${short}\n${B}\n`, `id,Hat\n${A},cap\n${short},nope\nnot-an-id,nope\n${B},none\n`);
   assert.deepEqual(result.items.map((item) => item.id), [A, B]);
   assert.equal(result.report.matched, 2);
-  assert.deepEqual(result.report.malformedIds.map((row) => row.value), [upper, short, upper, 'not-an-id']);
-  assert.deepEqual(result.report.malformedIds.map((row) => row.source), ['ids', 'ids', 'traits', 'traits']);
+  assert.deepEqual(result.report.malformedIds.map((row) => row.value), [short, short, 'not-an-id']);
+  assert.deepEqual(result.report.malformedIds.map((row) => row.source), ['ids', 'traits', 'traits']);
   assert.equal(result.outputs.idsTxt, `${A}\n${B}\n`);
+  assert.deepEqual(result.outputs.magicEden.map((row) => row.id), [A, B]);
   assert.equal(result.validation.stats.badIds, 0);
-  assert.match(formatReport(result.report), /Malformed inscription ids: 4\./);
+  assert.match(formatReport(result.report), /Malformed inscription ids: 3\./);
 });
 
 test('a traits file with no ids joins by row order and warns', () => {
@@ -496,6 +527,9 @@ test('merge page is noindex, self-only, and does not fetch or sign', () => {
     assert.doesNotMatch(source, /XMLHttpRequest|WebSocket|sendBeacon/);
     assert.doesNotMatch(source, /https?:\/\//);
   }
+  assert.doesNotMatch(logic, /INSCRIPTION_ID_RE/);
+  assert.match(logic, /parseCanonicalInscriptionId/);
+  assert.match(logic, /inscriptionIdProblem/);
   assert.match(script, /mergeIdsAndTraits/);
   assert.match(script, /inscriptions\.json/);
   assert.match(script, /meta\.json/);

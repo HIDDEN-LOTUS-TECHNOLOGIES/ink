@@ -2,12 +2,16 @@
 // Ids: one inscription id per line, a JSON array of ids, or a JSON array of {id} objects.
 // Traits: a CSV with a header, a JSON array, or an object keyed by inscription id or by number.
 // Join by inscription id when any trait row has an id. Otherwise join by number, or by row order.
-// An inscription id matches /^[0-9a-f]{64}i[0-9]+$/. Uppercase hex is malformed.
+// Inscription ids use kit/inscriptionId.js. A valid id is stored in canonical form.
 
 import { toIdList, toMagicEden, toUnisatInscriptions, toUnisatMeta } from './convert.js';
+import { inscriptionIdProblem, parseCanonicalInscriptionId } from './inscriptionId.js';
 import { MetadataValidator } from './metadataValidator.js';
 
-export const INSCRIPTION_ID_RE = /^[0-9a-f]{64}i[0-9]+$/;
+function acceptedId(value) {
+  const parsed = parseCanonicalInscriptionId(value);
+  return parsed ? parsed.id : '';
+}
 export const ORDER_WARNING = 'Traits file has no inscription ids. Joined by row order: trait row 1 pairs with ids row 1. A malformed or duplicate id keeps that row and leaves its trait unpaired.';
 export const NUMBER_WARNING = 'Traits file has no inscription ids. Joined by number: number 1 pairs with ids row 1. A malformed or duplicate id keeps that row and leaves its trait unpaired.';
 export const INDEX_WARNING = 'Traits file has no inscription ids. Joined by index: index 0 pairs with ids row 1. A malformed or duplicate id keeps that row and leaves its trait unpaired.';
@@ -169,15 +173,16 @@ function classifyIds(entries) {
   for (const entry of entries) {
     const value = String(entry.value ?? '').trim();
     const index = entry.index;
-    if (!INSCRIPTION_ID_RE.test(value)) {
-      malformed.push({ value, index, source: 'ids' });
+    const id = acceptedId(value);
+    if (!id) {
+      malformed.push({ value, index, source: 'ids', reason: inscriptionIdProblem(value) });
       slots.push({ index, value, id: '', valid: false, duplicate: false });
       continue;
     }
-    const count = (seen.get(value) || 0) + 1;
-    seen.set(value, count);
+    const count = (seen.get(id) || 0) + 1;
+    seen.set(id, count);
     const duplicate = count > 1;
-    slots.push({ index, value, id: duplicate ? '' : value, valid: !duplicate, duplicate });
+    slots.push({ index, value, id: duplicate ? '' : id, valid: !duplicate, duplicate });
   }
   const ids = slots.filter((slot) => slot.valid).map((slot) => slot.id);
   const duplicates = [];
@@ -226,7 +231,8 @@ export function parseIdsFile(text) {
 }
 
 function rowFromObject(obj, index, idValue, nValue) {
-  const id = idValue == null ? '' : String(idValue).trim();
+  const raw = idValue == null ? '' : String(idValue).trim();
+  const id = acceptedId(raw) || raw;
   const n = nValue == null ? readNumber(field(obj, ['n', 'number', 'index'])) : nValue;
   return {
     index,
@@ -242,8 +248,9 @@ function rowFromObject(obj, index, idValue, nValue) {
 function duplicateTraitIds(rows) {
   const counts = new Map();
   for (const row of rows) {
-    if (!INSCRIPTION_ID_RE.test(row.id)) continue;
-    counts.set(row.id, (counts.get(row.id) || 0) + 1);
+    const id = acceptedId(row.id);
+    if (!id) continue;
+    counts.set(id, (counts.get(id) || 0) + 1);
   }
   const duplicates = [];
   for (const [id, count] of counts) {
@@ -370,7 +377,8 @@ function isIdsHeaderLine(line) {
 function looksLikeDataCell(cell) {
   const raw = String(cell ?? '').trim();
   if (!raw) return false;
-  if (INSCRIPTION_ID_RE.test(raw)) return true;
+  const problem = inscriptionIdProblem(raw);
+  if (problem !== 'no inscription id' && problem !== 'not an inscription id') return true;
   return /^[0-9]+$/.test(raw);
 }
 
@@ -400,8 +408,9 @@ function parseTraitsCsv(text) {
   const malformed = [];
   data.forEach((cells, dataIndex) => {
     const index = dataIndex + 1;
-    const id = idCol ? String(cells[idCol.i] ?? '').trim() : '';
-    if (id && !INSCRIPTION_ID_RE.test(id)) malformed.push({ value: id, index, source: 'traits' });
+    const rawId = idCol ? String(cells[idCol.i] ?? '').trim() : '';
+    const id = acceptedId(rawId) || rawId;
+    if (rawId && !acceptedId(rawId)) malformed.push({ value: rawId, index, source: 'traits', reason: inscriptionIdProblem(rawId) });
     const traits = {};
     for (const col of traitCols) {
       const value = String(cells[col.i] ?? '').trim();
@@ -445,16 +454,16 @@ function parseTraitsJson(data) {
     });
     const malformed = [];
     for (const row of rows) {
-      if (row.id && !INSCRIPTION_ID_RE.test(row.id)) malformed.push({ value: row.id, index: row.index, source: 'traits' });
+      if (row.id && !acceptedId(row.id)) malformed.push({ value: row.id, index: row.index, source: 'traits', reason: inscriptionIdProblem(row.id) });
     }
     return finishTraits(rows, malformed);
   }
   if (!isPlainObject(data)) return emptyTraits('Traits JSON must be an array of objects, or an object keyed by inscription id or number.');
   const keys = Object.keys(data);
   if (!keys.length) return emptyTraits('Traits file is empty.');
-  const idKeys = keys.filter((key) => INSCRIPTION_ID_RE.test(key));
+  const idKeys = keys.filter((key) => acceptedId(key));
   const numKeys = keys.filter((key) => /^[0-9]+$/.test(key));
-  const other = keys.filter((key) => !INSCRIPTION_ID_RE.test(key) && !/^[0-9]+$/.test(key));
+  const other = keys.filter((key) => !acceptedId(key) && !/^[0-9]+$/.test(key));
   if (!idKeys.length && !numKeys.length) {
     return emptyTraits('Traits JSON object must be keyed by inscription id or number.');
   }
@@ -465,12 +474,13 @@ function parseTraitsJson(data) {
   const rows = keys.map((key, index) => {
     const inner = idField(data[key]);
     const innerId = inner == null ? '' : String(inner);
-    if (INSCRIPTION_ID_RE.test(key)) return rowFromObject(data[key], index + 1, key, null);
+    const keyId = acceptedId(key);
+    if (keyId) return rowFromObject(data[key], index + 1, keyId, null);
     if (/^[0-9]+$/.test(key)) return rowFromObject(data[key], index + 1, innerId, Number(key));
     return rowFromObject(data[key], index + 1, innerId, null);
   });
   for (const row of rows) {
-    if (row.id && !INSCRIPTION_ID_RE.test(row.id)) malformed.push({ value: row.id, index: row.index, source: 'traits' });
+    if (row.id && !acceptedId(row.id)) malformed.push({ value: row.id, index: row.index, source: 'traits', reason: inscriptionIdProblem(row.id) });
   }
   return finishTraits(rows, malformed);
 }
@@ -504,7 +514,7 @@ function makeItem({ id, n, name, traits, thumbs, score }) {
 function traitGap(row, reason) {
   return {
     index: row.index,
-    id: INSCRIPTION_ID_RE.test(row.id) ? row.id : '',
+    id: acceptedId(row.id),
     name: row.name || '',
     reason,
   };
@@ -567,7 +577,7 @@ function join(idsParsed, traitsParsed, options = {}) {
   if (traitsParsed.mode === 'id') {
     const firstById = new Map();
     for (const row of traitsParsed.rows) {
-      if (!INSCRIPTION_ID_RE.test(row.id) || firstById.has(row.id)) continue;
+      if (!acceptedId(row.id) || firstById.has(row.id)) continue;
       firstById.set(row.id, row);
     }
     const used = new Set();
@@ -585,7 +595,7 @@ function join(idsParsed, traitsParsed, options = {}) {
         traitsWithNoId.push(traitGap(row, 'missing'));
         continue;
       }
-      if (!INSCRIPTION_ID_RE.test(row.id) || used.has(row) || row !== firstById.get(row.id)) continue;
+      if (!acceptedId(row.id) || used.has(row) || row !== firstById.get(row.id)) continue;
       traitsWithNoId.push(traitGap(row, 'unmatched'));
     }
   } else if (traitsParsed.mode === 'number') {
