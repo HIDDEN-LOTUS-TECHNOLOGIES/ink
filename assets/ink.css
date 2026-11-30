@@ -12,7 +12,7 @@ h1,h2,h3{color:var(--fg);text-transform:uppercase}
 :focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .skip{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 img,svg{max-width:100%}
-#out,#cborOut,#parentOut,#roundOut,#summary,#status{overflow-wrap:anywhere}
+#out,#cborOut,#parentOut,#roundOut,#summary,#status,#issues,#issues li{overflow-wrap:anywhere}
 .skip:focus{left:.75rem;top:.75rem;width:auto;height:auto;margin:0;overflow:visible;clip:auto;z-index:20;padding:.55rem .8rem;background:#000;color:#E7E9EA;border:1px solid var(--acc);outline:2px solid var(--acc);outline-offset:3px;text-decoration:none}
 .wrap{max-width:var(--max);margin:0 auto;padding:0 1.5rem}
 header.wrap{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-width:0;padding:1.25rem 1.5rem;border-bottom:1px solid var(--line)}

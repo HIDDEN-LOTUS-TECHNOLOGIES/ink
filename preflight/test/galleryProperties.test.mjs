@@ -125,7 +125,7 @@ test('titles and traits change the size, and bad or duplicate ids are reported',
   assert.equal(estimate.itemCount, 2);
   assert.equal(estimate.leftOut, 1);
   assert.equal(estimate.duplicatesDropped, 1);
-  assert.match(preflightLines(estimate).join('\n'), /1 duplicates dropped/);
+  assert.match(preflightLines(estimate).join('\n'), /1 duplicate dropped\./);
   assert.ok(estimate.idIssues.some((row) => /duplicate/i.test(row.message)));
   assert.ok(estimate.idIssues.some((row) => /invalid/i.test(row.message)));
   assert.equal(estimate.traitNotes.length, 1);
@@ -155,8 +155,15 @@ test('preflight drops a duplicate id the way the kit exporters do', () => {
   assert.equal(estimate.leftOut, 1);
   assert.equal(estimate.duplicatesDropped, 1);
   assert.equal(estimate.selected.rawBytes, alone.selected.rawBytes);
-  assert.match(preflightLines(estimate).join('\n'), /1 duplicates dropped/);
-  assert.equal(preflightLines(alone).some((line) => line === '1 duplicates dropped'), false);
+  assert.match(preflightLines(estimate).join('\n'), /1 duplicate dropped\./);
+  assert.equal(preflightLines(alone).some((line) => line.endsWith('dropped.')), false);
+  const two = estimateGallery([
+    { id, name: 'Alpha', t: { Hat: 'cap' } },
+    { id, name: 'Copy', t: { Hat: 'cap' } },
+    { id: other, name: 'Gamma', t: { Hat: 'cap' } },
+    { id: other, name: 'Gamma again', t: { Hat: 'cap' } },
+  ], { compress: null });
+  assert.match(preflightLines(two).join('\n'), /2 duplicates dropped\./);
 });
 
 test('properties weight uses a 2-byte tag push and a 3-byte header per 520-byte chunk', () => {

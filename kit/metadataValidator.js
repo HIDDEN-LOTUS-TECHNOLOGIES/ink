@@ -1,10 +1,14 @@
 // Ported from packz-framework src/services/MetadataValidator.ts (8e01e71).
-// File-size policy: no hard cap unless one is passed in. Warn past 409,600 bytes
-// (400 * 1024). That note is the JSON file. A reveal transaction is limited to
-// 400,000 weight units (bitcoin::policy::MAX_STANDARD_TX_WEIGHT).
+// Size policy: encode the JSON as CBOR and measure the Tag 5 field
+// (kit/cbor.js chunkedTagScriptBytes). Those script bytes are witness weight.
+// Warn over 390,000 weight units. Fail over 400,000 weight units.
 // docs/src/guides/wallet.md says 390,000 weight units should be safe.
+// bitcoin::policy::MAX_STANDARD_TX_WEIGHT is 400,000.
+// If the text is not CBOR-encodable JSON, warn past 390,000 bytes and say
+// that figure approximates the safe reveal line.
 // Trait hygiene warnings are reported only. Values are not rewritten.
 
+import { chunkedTagScriptBytes, encodeCbor } from './cbor.js';
 import { hasOffChainImageUrl, isGammaOnChainItem } from './convert.js';
 import { isValidInscriptionId, parseCanonicalInscriptionId } from './inscriptionId.js';
 const OFFCHAIN_IMAGE_NOTE = 'These are off-chain image URLs, not on-chain metadata.';
@@ -44,7 +48,9 @@ function logResult(valid, errors, warnings, stats) {
 export class MetadataValidator {
   static MAX_ITEMS = 10000;
   static MAX_TRAIT_CATEGORIES = 100;
-  static WARN_FILE_SIZE = 400 * 1024;
+  static SAFE_REVEAL_WEIGHT = 390_000;
+  static MAX_REVEAL_WEIGHT = 400_000;
+  static WARN_FILE_SIZE = 390_000;
 
   static validateJSONMetadata(data) {
     const errors = [];
@@ -208,6 +214,15 @@ export class MetadataValidator {
     return errors;
   }
 
+  static tag5FieldWeight(jsonString) {
+    try {
+      const bytes = encodeCbor(JSON.parse(jsonString));
+      return chunkedTagScriptBytes(bytes.length);
+    } catch {
+      return null;
+    }
+  }
+
   static validateFileSize(jsonString, settings = {}) {
     const errors = [];
     const warnings = [];
@@ -228,11 +243,24 @@ export class MetadataValidator {
         recommendation: 'Consider reducing the file to stay under the byte cap set for this check.',
       });
     }
-    if (sizeInBytes > warnBytes) {
+    const weight = this.tag5FieldWeight(jsonString);
+    if (weight != null && weight > this.MAX_REVEAL_WEIGHT) {
+      errors.push({
+        field: 'fileSize',
+        message: `Tag 5 CBOR for this JSON is ${weight.toLocaleString('en-US')} weight units in the metadata field. That is over the 400,000 weight-unit cap on one reveal.`,
+        severity: 'critical',
+      });
+    } else if (weight != null && weight > this.SAFE_REVEAL_WEIGHT) {
       warnings.push({
         field: 'fileSize',
-        message: `JSON file is ${bytes} bytes. One reveal transaction is limited to 400,000 weight units. 390,000 weight units should be safe.`,
-        recommendation: 'Trim traits if a tool you use has a smaller file cap.',
+        message: `Tag 5 CBOR for this JSON is ${weight.toLocaleString('en-US')} weight units in the metadata field. 390,000 weight units should be safe.`,
+        recommendation: 'Trim traits if a tool you use has a smaller cap.',
+      });
+    } else if (weight == null && sizeInBytes > warnBytes) {
+      warnings.push({
+        field: 'fileSize',
+        message: `JSON file is ${bytes} bytes. That is past 390,000 bytes, an approximation of the 390,000 weight-unit line for one reveal. Tag 5 metadata is CBOR.`,
+        recommendation: 'Trim traits if a tool you use has a smaller cap.',
       });
     }
     return this.buildResult(errors.length === 0, errors, warnings);

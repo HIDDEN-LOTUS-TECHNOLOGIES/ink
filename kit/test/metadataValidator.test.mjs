@@ -90,17 +90,36 @@ test('CBOR metadata checks', () => {
   assert.equal(MetadataValidator.validateCBORMetadata({ name: 'Test', attributes: [{ trait_type: '', value: 'Bad' }, { trait_type: 'Missing', value: null }] }).valid, false);
 });
 
-test('file size default has no hard cap and the byte note names the reveal weight limit', () => {
+test('file size uses Tag 5 CBOR weight and approximates when the text is not JSON', () => {
   assert.equal(MetadataValidator.validateFileSize(JSON.stringify({ test: 'data' })).valid, true);
   const under = MetadataValidator.validateFileSize(JSON.stringify({ data: 'x'.repeat(85 * 1024) }));
-  assert.equal(under.warnings.length, 0);
-  const over = MetadataValidator.validateFileSize(JSON.stringify({ data: 'x'.repeat(401 * 1024) }));
-  assert.equal(over.valid, true);
-  const note = over.warnings.find((w) => w.field === 'fileSize');
-  assert.match(note.message, /JSON file is [\d,]+ bytes/);
-  assert.match(note.message, /400,000 weight units/);
+  assert.equal(under.warnings.filter((w) => w.field === 'fileSize').length, 0);
+  assert.ok(MetadataValidator.tag5FieldWeight(JSON.stringify({ data: 'x'.repeat(85 * 1024) })) <= 390_000);
+
+  let mid = 380_000;
+  while (MetadataValidator.tag5FieldWeight(JSON.stringify({ data: 'x'.repeat(mid) })) <= 390_000) mid += 1000;
+  while (MetadataValidator.tag5FieldWeight(JSON.stringify({ data: 'x'.repeat(mid) })) > 400_000) mid -= 1000;
+  const warned = MetadataValidator.validateFileSize(JSON.stringify({ data: 'x'.repeat(mid) }));
+  assert.equal(warned.valid, true);
+  const note = warned.warnings.find((w) => w.field === 'fileSize');
+  assert.ok(MetadataValidator.tag5FieldWeight(JSON.stringify({ data: 'x'.repeat(mid) })) > 390_000);
+  assert.match(note.message, /Tag 5 CBOR/);
   assert.match(note.message, /390,000 weight units should be safe/);
-  assert.doesNotMatch(`${note.message} ${note.recommendation}`, /400 KB|kilobyte/i);
+  assert.doesNotMatch(note.message, /409,600|400 KB/);
+
+  const over = MetadataValidator.validateFileSize(JSON.stringify({ data: 'x'.repeat(401 * 1024) }));
+  assert.equal(over.valid, false);
+  const fail = over.errors.find((e) => e.field === 'fileSize' && e.severity === 'critical' && /400,000 weight-unit cap/.test(e.message));
+  assert.ok(fail);
+  assert.ok(MetadataValidator.tag5FieldWeight(JSON.stringify({ data: 'x'.repeat(401 * 1024) })) > 400_000);
+
+  const raw = `x`.repeat(390_001);
+  assert.equal(MetadataValidator.tag5FieldWeight(raw), null);
+  const approx = MetadataValidator.validateFileSize(raw);
+  assert.equal(approx.valid, true);
+  assert.match(approx.warnings.find((w) => w.field === 'fileSize').message, /past 390,000 bytes, an approximation/);
+  assert.match(approx.warnings.find((w) => w.field === 'fileSize').message, /Tag 5 metadata is CBOR/);
+
   const capped = MetadataValidator.validateFileSize(JSON.stringify({ data: 'x'.repeat(105 * 1024) }), { maxBytes: 100 * 1024, warnBytes: 1024 * 1024 });
   assert.equal(capped.valid, false);
   assert.ok(capped.errors.some((e) => e.field === 'fileSize' && /bytes/.test(e.message)));
