@@ -35,20 +35,30 @@ test('header and footer padding beat .wrap, and Load more honors hidden', () => 
 test('homepage tile copy and shared cache buster', () => {
   const home = read('index.html');
   const collection = read('c.html');
+  assert.match(home, /Traits and rarity come from curated files on this site/);
+  assert.doesNotMatch(home, /read straight from Bitcoin/);
   assert.match(home, /class="page-title"/);
   assert.doesNotMatch(home, /font-size:clamp/);
   assert.match(home, /Look up an inscription by id\. Nothing is written to Bitcoin\./);
   assert.match(home, /Estimate one file or text\. Nothing is signed or broadcast\./);
   assert.match(home, /Estimate a batch of files\. Nothing is signed or broadcast\./);
   assert.match(home, /Check a collection file\. Preview ink rarity in the browser\./);
+  assert.match(home, /<span class="idx">05<\/span>/);
+  assert.match(home, /<span class="name">Preflight<\/span>/);
+  assert.match(home, /href="\/preflight\/"/);
+  assert.match(home, /Estimates Tag 17 properties size for a gallery before you inscribe\./);
   assert.match(home, /ink\.css\?v=polish2/);
   assert.match(home, /ink\.js\?v=polish2/);
   assert.match(collection, /ink\.css\?v=polish2/);
   assert.match(collection, /ink\.js\?v=polish2/);
   assert.doesNotMatch(home + collection, /\/lab\/signet\//);
-  assert.doesNotMatch(home + collection, /\/preflight\//);
+  assert.doesNotMatch(collection, /\/preflight\//);
   assert.match(home, /class="skip" href="#content"/);
   assert.match(collection, /id="content"/);
+  assert.match(home, /name="description" content="Browse traits and metadata for O\.P\.I\.U\.M\., FUN! and Hidden Lotus Tech ordinals collections\."/);
+  assert.match(home, /property="og:url" content="https:\/\/ink\.hiddenlotus\.tech\/"/);
+  assert.match(collection, /name="description" content="Browse traits, rarity, and metadata for one ordinals collection\."/);
+  assert.match(collection, /property="og:url" content="https:\/\/ink\.hiddenlotus\.tech\/c\.html"/);
 });
 
 test('tool pages share the header and do not add a signet lab link', () => {
@@ -71,4 +81,15 @@ test('tool pages share the header and do not add a signet lab link', () => {
   assert.match(read('plan/plan.css'), /#postage,#rate\{max-width:12rem\}/);
   assert.match(read('kit/kit.css'), /#roundOut:empty/);
   assert.match(read('kit/kit.css'), /text-transform:none/);
+});
+
+test('previews use allow-scripts only and the kit states the parent-spend rule', () => {
+  const home = read('assets/ink.js');
+  const lookup = read('lookup/lookup.js');
+  const kit = read('kit/index.html');
+  assert.match(home, /const SB='allow-scripts'/);
+  assert.match(lookup, /sandbox: 'allow-scripts'/);
+  assert.doesNotMatch(home + lookup, /allow-same-origin/);
+  assert.match(kit, /The parent must be spent as an input of the reveal/);
+  assert.match(kit, /A gallery does not imply provenance/);
 });
