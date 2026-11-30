@@ -212,13 +212,14 @@ export function parseIdsFile(text) {
   for (const line of linesOf(text)) {
     if (!line.trim()) continue;
     const value = line.trim();
-    if (!sawContent && isIdsHeaderLine(value)) {
+    const cell = singleCell(value);
+    if (!sawContent && cell != null && isIdColumnName(cell)) {
       sawContent = true;
       continue;
     }
     sawContent = true;
     dataRow += 1;
-    entries.push({ value, index: dataRow });
+    entries.push({ value: cell != null ? cell : value, index: dataRow });
   }
   if (!entries.length) return emptyIds('Ids file is empty.');
   return classifyIds(entries);
@@ -353,29 +354,31 @@ function detectDelimiter(text) {
   return semis > commas ? ';' : ',';
 }
 
-function isIdsHeaderLine(line) {
+function singleCell(line) {
   const records = parseCsvRecords(`${String(line).trim()}\n`);
-  if (records.length !== 1) return false;
+  if (records.length !== 1) return null;
   const nonempty = records[0].map((cell) => cell.trim()).filter((cell) => cell !== '');
-  return nonempty.length === 1 && isIdColumnName(nonempty[0]);
+  if (nonempty.length !== 1) return null;
+  return nonempty[0];
 }
 
-function looksLikeColumnTitle(cell) {
+function isIdsHeaderLine(line) {
+  const cell = singleCell(line);
+  return cell != null && isIdColumnName(cell);
+}
+
+function looksLikeDataCell(cell) {
   const raw = String(cell ?? '').trim();
   if (!raw) return false;
-  if (RECOGNIZED_COLUMNS.has(headerKey(raw))) return true;
-  if (/[A-Z]/.test(raw)) return true;
-  if (/[_-]/.test(raw)) return true;
-  return false;
+  if (INSCRIPTION_ID_RE.test(raw)) return true;
+  return /^[0-9]+$/.test(raw);
 }
 
 function firstRowLooksLikeData(cells) {
   const trimmed = cells.map((cell) => cell.trim()).filter((cell) => cell !== '');
   if (!trimmed.length) return false;
-  if (trimmed.some((cell) => INSCRIPTION_ID_RE.test(cell))) return true;
   if (trimmed.some((cell) => RECOGNIZED_COLUMNS.has(headerKey(cell)))) return false;
-  if (trimmed.some((cell) => /^[0-9]+$/.test(cell))) return true;
-  return trimmed.every((cell) => !looksLikeColumnTitle(cell));
+  return trimmed.some((cell) => looksLikeDataCell(cell));
 }
 
 function parseTraitsCsv(text) {
@@ -553,11 +556,12 @@ function join(idsParsed, traitsParsed, options = {}) {
     }));
   }
 
-  function noteMissing(slot) {
+  function noteMissing(slot, zeroBased = false) {
     idsWithNoTraits.push(slot.id);
     if (!includeIdsWithoutTraits) return;
-    namesFromNumber.push(slot.index);
-    items.push(makeItem({ id: slot.id, n: slot.index, name: '', traits: {} }));
+    const n = zeroBased ? slot.index - 1 : slot.index;
+    namesFromNumber.push(n);
+    items.push(makeItem({ id: slot.id, n, name: '', traits: {} }));
   }
 
   if (traitsParsed.mode === 'id') {
@@ -587,7 +591,7 @@ function join(idsParsed, traitsParsed, options = {}) {
   } else if (traitsParsed.mode === 'number') {
     const zeroBased = traitsParsed.rows.some((row) => row.n === 0);
     const seenN = new Map();
-    const usedSlots = new Set();
+    const rowBySlot = new Map();
     for (const row of traitsParsed.rows) {
       if (row.n == null) {
         traitsWithNoId.push(traitGap(row, 'missing'));
@@ -601,19 +605,23 @@ function join(idsParsed, traitsParsed, options = {}) {
         traitsWithNoId.push(traitGap(row, 'unmatched'));
         continue;
       }
-      usedSlots.add(slot);
-      if (!slot.valid) {
-        unpaired.push(unpairedRow(slot, row));
-        continue;
-      }
-      emit(slot, row);
+      rowBySlot.set(slot, row);
     }
     const repeated = [...seenN.entries()].filter(([, count]) => count > 1).map(([n]) => n).sort((a, b) => a - b);
     if (repeated.length) {
       warning = `${warning} Repeated numbers were kept once: ${repeated.join(', ')}.`;
     }
     for (const slot of idsParsed.slots) {
-      if (slot.valid && !usedSlots.has(slot)) noteMissing(slot);
+      const row = rowBySlot.get(slot);
+      if (!row) {
+        if (slot.valid) noteMissing(slot, zeroBased);
+        continue;
+      }
+      if (!slot.valid) {
+        unpaired.push(unpairedRow(slot, row));
+        continue;
+      }
+      emit(slot, row);
     }
   } else {
     idsParsed.slots.forEach((slot, i) => {
@@ -666,6 +674,14 @@ export function collectionOutputs(items) {
 
 export function unpairedLines(report) {
   return (report.unpaired || []).map((row) => row.message);
+}
+
+export function statusLine(report) {
+  const paired = report.matched === 1 ? '1 paired item' : `${report.matched} paired items`;
+  const extra = report.includeIdsWithoutTraits ? (report.idsWithNoTraits?.length || 0) : 0;
+  if (!extra) return `Merged ${paired}.`;
+  const empty = extra === 1 ? '1 id with no traits' : `${extra} ids with no traits`;
+  return `Merged ${paired} and ${empty}.`;
 }
 
 export function reviewNote(report) {

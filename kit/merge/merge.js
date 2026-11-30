@@ -1,4 +1,4 @@
-import { NAME_FALLBACK_NOTE, displaySummary, mergeIdsAndTraits, reviewNote, unpairedLines } from '../mergeIds.js';
+import { NAME_FALLBACK_NOTE, displaySummary, mergeIdsAndTraits, reviewNote, statusLine, unpairedLines } from '../mergeIds.js';
 
 const $ = (sel) => document.querySelector(sel);
 const downloadButtons = ['#toInscriptions', '#toJson', '#toIds', '#toMeta'];
@@ -101,11 +101,10 @@ function render(result) {
   ].join('');
   $('#report').innerHTML = `${warning}<p class="counts">${esc(counts)}</p>${lists}`;
   renderValidation(result.validation, report);
-  const noun = result.items.length === 1 ? 'item' : 'items';
-  $('#status').textContent = `Merged ${result.items.length} paired ${noun}.`;
+  $('#status').textContent = statusLine(report);
 }
 
-$('#merge').addEventListener('click', async () => {
+async function runMerge() {
   $('#status').textContent = 'Merging…';
   try {
     const ids = await textFrom($('#ids-file'), $('#ids-raw'));
@@ -118,6 +117,15 @@ $('#merge').addEventListener('click', async () => {
     setDownloads(false);
     $('#status').textContent = err instanceof Error ? err.message : 'Could not read those files.';
   }
+}
+
+$('#merge').addEventListener('click', runMerge);
+
+$('#include-empty').addEventListener('change', () => {
+  const hasIds = $('#ids-raw').value.trim() || ($('#ids-file').files && $('#ids-file').files[0]);
+  const hasTraits = $('#traits-raw').value.trim() || ($('#traits-file').files && $('#traits-file').files[0]);
+  if (!current && !hasIds && !hasTraits) return;
+  runMerge();
 });
 
 $('#toInscriptions').addEventListener('click', () => {

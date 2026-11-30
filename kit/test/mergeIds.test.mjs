@@ -17,6 +17,7 @@ import {
   parseCsvRecords,
   parseIdsFile,
   reviewNote,
+  statusLine,
   unpairedLines,
 } from '../mergeIds.js';
 
@@ -26,6 +27,7 @@ const A = id('a');
 const B = id('b');
 const C = id('c');
 const D = id('d', 2);
+const E = id('e');
 
 function merged(idsText, traitsText) {
   const result = mergeIdsAndTraits(idsText, traitsText);
@@ -390,17 +392,54 @@ test('include ids without traits puts them in the download when asked', () => {
   assert.doesNotMatch(displaySummary(included.report, included.validation), /All validation checks passed/);
 });
 
-test('a plain-text or semicolon traits file warns that it looks headerless', () => {
-  const plain = merged(`${A}\n${B}\n`, 'cap,blue\nnone,red\n');
-  assert.match(plain.report.warning, new RegExp(escapeRegExp(HEADERLESS_WARNING)));
-  const semi = merged(`${A}\n${B}\n`, 'cap;blue\nnone;red\n');
-  assert.match(semi.report.warning, new RegExp(escapeRegExp(HEADERLESS_WARNING)));
+test('lowercase trait headers are not treated as a headerless file', () => {
+  for (const csv of ['hat,background\ncap,blue\n', 'hat\ncap\n', 'eye color,mouth\nwide,grin\n', 'cap,blue\nnone,red\n', 'cap;blue\nnone;red\n']) {
+    const result = merged(`${A}\n`, csv);
+    assert.equal(result.report.warning, ORDER_WARNING, csv);
+    assert.doesNotMatch(result.report.warning || '', /headerless/);
+  }
+  const numeric = merged(`${A}\n`, '1,cap\n2,none\n');
+  assert.match(numeric.report.warning, new RegExp(escapeRegExp(HEADERLESS_WARNING)));
   const titled = merged(`${A}\n${B}\n`, 'name;Hat\nOne;cap\nTwo;brim\n');
   assert.equal(titled.report.warning, ORDER_WARNING);
   assert.equal(titled.items[0].name, 'One');
   assert.equal(titled.items[0].t.Hat, 'cap');
   assert.equal(titled.items[1].name, 'Two');
   assert.equal(titled.items[1].t.Hat, 'brim');
+});
+
+test('number mode downloads follow ids order, including empty ids', () => {
+  const shuffled = merged(`${A}\n${B}\n${C}\n`, 'n,name,Hat\n3,Three,ribbon\n1,One,cap\n2,Two,brim\n');
+  assert.deepEqual(shuffled.outputs.inscriptions.map((row) => row.id), [A, B, C]);
+  assert.deepEqual(shuffled.items.map((item) => item.name), ['One', 'Two', 'Three']);
+
+  const included = mergeIdsAndTraits(`${A}\n${B}\n${C}\n${D}\n${E}\n`, 'n,name\n1,One\n3,Three\n5,Five\n', { includeIdsWithoutTraits: true });
+  assert.equal(included.ok, true, included.error);
+  assert.deepEqual(included.items.map((item) => item.id), [A, B, C, D, E]);
+  assert.deepEqual(included.outputs.inscriptions.map((row) => row.id), [A, B, C, D, E]);
+  assert.equal(statusLine(included.report), 'Merged 3 paired items and 2 ids with no traits.');
+});
+
+test('a zero-based include names the empty id from its index', () => {
+  const result = mergeIdsAndTraits(`${A}\n${B}\n${C}\n`, 'index,Hat\n0,cap\n2,ribbon\n', { includeIdsWithoutTraits: true });
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(result.items.map((item) => [item.id, item.n, item.name]), [
+    [A, 0, '0'],
+    [B, 1, '1'],
+    [C, 2, '2'],
+  ]);
+  assert.equal(result.items[0].t.Hat, 'cap');
+  assert.deepEqual(result.items[1].t, {});
+  assert.equal(result.items[2].t.Hat, 'ribbon');
+});
+
+test('quoted and trailing-comma id lines parse like headers', () => {
+  const result = merged(`"id"\n"${A}"\n${B},\n`, 'name,Hat\nOne,cap\nTwo,brim\n');
+  assert.deepEqual(result.items.map((item) => [item.id, item.name, item.t.Hat]), [
+    [A, 'One', 'cap'],
+    [B, 'Two', 'brim'],
+  ]);
+  assert.equal(result.report.malformedIds.length, 0);
 });
 
 test('an unpaired row is named once in the report', () => {
@@ -465,6 +504,10 @@ test('merge page is noindex, self-only, and does not fetch or sign', () => {
   assert.match(html, /Ids with no traits stay in the report/);
   assert.match(script, /displaySummary/);
   assert.match(script, /includeIdsWithoutTraits/);
+  assert.match(script, /#include-empty'\)\.addEventListener\('change'/);
+  assert.match(script, /runMerge\(\)/);
+  assert.match(script, /statusLine\(report\)/);
+  assert.doesNotMatch(script, /result\.items\.length\} paired/);
   assert.doesNotMatch(html, />Download JSON</);
   assert.doesNotMatch(script, /listBlock\('Unpaired'/);
   assert.match(kit, /href="\/kit\/merge\/"/);
