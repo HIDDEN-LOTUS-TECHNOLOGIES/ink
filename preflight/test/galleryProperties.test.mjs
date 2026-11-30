@@ -122,8 +122,10 @@ test('titles and traits change the size, and bad or duplicate ids are reported',
   ];
   const estimate = estimateGallery(data, { compress: null });
   assert.equal(estimate.ordVersion, ORD_VERSION);
-  assert.equal(estimate.itemCount, 3);
+  assert.equal(estimate.itemCount, 2);
   assert.equal(estimate.leftOut, 1);
+  assert.equal(estimate.duplicatesDropped, 1);
+  assert.match(preflightLines(estimate).join('\n'), /1 duplicates dropped/);
   assert.ok(estimate.idIssues.some((row) => /duplicate/i.test(row.message)));
   assert.ok(estimate.idIssues.some((row) => /invalid/i.test(row.message)));
   assert.equal(estimate.traitNotes.length, 1);
@@ -133,6 +135,28 @@ test('titles and traits change the size, and bad or duplicate ids are reported',
   const reveal = propertiesReveal(estimate.selected.rawBytes);
   assert.equal(reveal.weightClass, 'ok');
   assert.ok(reveal.revealWeight <= SAFE_TX_WEIGHT);
+});
+
+test('preflight drops a duplicate id the way the kit exporters do', () => {
+  const id = `${'ab'.repeat(32)}i0`;
+  const other = `${'cd'.repeat(32)}i1`;
+  const data = [
+    { id, name: 'Alpha', t: { Hat: 'cap' } },
+    { id: id.toUpperCase(), name: 'Alpha again', t: { Hat: 'helm' } },
+    { id: 'not-an-id', name: 'Beta', t: { Hat: 'cap' } },
+    { id: other, name: 'Gamma', t: { Hat: 'cap' } },
+  ];
+  const estimate = estimateGallery(data, { compress: null });
+  const alone = estimateGallery([
+    { id, name: 'Alpha', t: { Hat: 'cap' } },
+    { id: other, name: 'Gamma', t: { Hat: 'cap' } },
+  ], { compress: null });
+  assert.equal(estimate.itemCount, 2);
+  assert.equal(estimate.leftOut, 1);
+  assert.equal(estimate.duplicatesDropped, 1);
+  assert.equal(estimate.selected.rawBytes, alone.selected.rawBytes);
+  assert.match(preflightLines(estimate).join('\n'), /1 duplicates dropped/);
+  assert.equal(preflightLines(alone).some((line) => line === '1 duplicates dropped'), false);
 });
 
 test('properties weight uses a 2-byte tag push and a 3-byte header per 520-byte chunk', () => {

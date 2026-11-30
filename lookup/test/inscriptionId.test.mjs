@@ -29,6 +29,16 @@ test('accepts an ordinals.com url and nothing else', () => {
   assert.equal(parseInscriptionId(`javascript:https://ordinals.com/inscription/${id}`), null);
 });
 
+test('decodes a percent-encoded id and leaves a bad escape alone', () => {
+  const encoded = `${txid}%690`;
+  assert.equal(parseInscriptionId(encoded).id, `${txid}i0`);
+  assert.equal(parseInscriptionId(`https://ordinals.com/inscription/${encoded}`).id, `${txid}i0`);
+  assert.equal(parseInscriptionId(`https://ordinals.com/r/children/${encoded}/2`).id, `${txid}i0`);
+  assert.equal(parseInscriptionId(`https://ordinals.com/r/metadata/${encoded}/extra`).id, `${txid}i0`);
+  assert.equal(parseInscriptionId(`${txid}%`), null);
+  assert.equal(parseInscriptionId(`https://ordinals.com/inscription/${txid}%`), null);
+});
+
 test('rejects ids that are not txid i index', () => {
   for (const bad of ['', 'nope', txid, `${txid}i`, `${id}extra`, `${txid}i-1`, 'i0', `${'g'.repeat(64)}i0`, `${txid}i${0x100000000}`, `${txid}i00`, `${txid}i01`]) {
     assert.equal(parseInscriptionId(bad), null, bad);

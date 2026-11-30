@@ -8,7 +8,7 @@
 // Inscription id bytes match InscriptionId::value, which is the same layout as
 // kit/parentInscription.js encodeParentTag3 (reversed txid, minimal little-endian index).
 
-import { normalizeCollection } from '../kit/convert.js';
+import { normalizeCollection, partitionByInscriptionId } from '../kit/convert.js';
 import { MetadataValidator } from '../kit/metadataValidator.js';
 import { encodeParentTag3, isValidInscriptionId, parseInscriptionId } from '../kit/parentInscription.js';
 import { BROTLI_ESTIMATE, estimateBrotliSize } from './brotli.js';
@@ -240,17 +240,19 @@ export function estimateGallery(data, options = {}) {
   } catch (err) {
     normalizeError = err instanceof Error ? err.message : 'Collection file must be a JSON array.';
   }
+  const { kept, dropped } = partitionByInscriptionId(normalized);
+  const duplicatesDropped = dropped.filter((row) => row.reason === 'duplicate inscription id').length;
   const traitNotes = [];
   const selectedItems = [];
-  let leftOut = 0;
-  for (const item of normalized) {
+  let leftOut = dropped.length - duplicatesDropped;
+  for (const item of kept) {
     const gallery = galleryItem(item, dropTitles, dropTraits, traitNotes);
     if (!gallery) leftOut += 1;
     else selectedItems.push(gallery);
   }
   const titlesDropped = [];
   const traitsDropped = [];
-  for (const item of normalized) {
+  for (const item of kept) {
     const withoutTitles = galleryItem(item, true, false, []);
     const withoutTraits = galleryItem(item, false, true, []);
     if (withoutTitles) titlesDropped.push(withoutTitles);
@@ -267,6 +269,7 @@ export function estimateGallery(data, options = {}) {
     normalizeError,
     itemCount: selectedItems.length,
     leftOut,
+    duplicatesDropped,
     idIssues,
     traitNotes,
     selected: sizeOf(selectedItems, compress),

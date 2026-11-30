@@ -37,6 +37,7 @@ export function preflightLines(estimate, { dropTitles = false, dropTraits = fals
     `${estimate.itemCount} ${estimate.itemCount === 1 ? 'item' : 'items'} encoded. ${estimate.leftOut} left out.`,
     `Selected options: ${dropTitles ? 'titles dropped' : 'titles kept'}, ${dropTraits ? 'traits dropped' : 'traits kept'}.`,
   ];
+  if (estimate.duplicatesDropped) lines.push(`${estimate.duplicatesDropped} duplicates dropped`);
   if (!estimate.itemCount) {
     lines.push('No valid inscription id to encode.');
     return lines;

@@ -122,13 +122,19 @@ test('an on-chain collection warns when an image is https or a data URI', () => 
   const imageWarns = mixed.warnings.filter((w) => /off-chain image/.test(w.message));
   assert.equal(imageWarns.length, 1);
   assert.equal(imageWarns[0].field, 'image');
-  assert.match(imageWarns[0].message, /2 on-chain rows use an off-chain image \(https:\/\/ or data:image\/\)/);
+  assert.match(imageWarns[0].message, /2 on-chain rows use an off-chain image \(https:\/\/, data:image\/, or ipfs:\/\/\)/);
   assert.match(imageWarns[0].message, /\/content\/<inscription id>/);
 
   const httpTop = MetadataValidator.validateJSONMetadata([
     { file: '1.png', image: ' HTTP://cdn.example/1.png ', meta: { name: 'One', attributes: [{ trait_type: 'Hat', value: 'cap' }] } },
   ]);
   assert.match(httpTop.warnings.find((w) => /off-chain image/.test(w.message)).message, /1 on-chain row uses/);
+
+  const ipfs = MetadataValidator.validateJSONMetadata([
+    { file: '1.png', meta: { name: 'One', image: 'ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi', attributes: [{ trait_type: 'Hat', value: 'cap' }] } },
+  ]);
+  assert.match(ipfs.warnings.find((w) => /off-chain image/.test(w.message)).message, /1 on-chain row uses an off-chain image/);
+  assert.match(ipfs.warnings.find((w) => /off-chain image/.test(w.message)).message, /ipfs:\/\//);
 
   const marketplace = MetadataValidator.validateJSONMetadata([
     { id: id('a'), name: 'One', image: 'https://cdn.example/1.png', attributes: [{ trait_type: 'Hat', value: 'cap' }] },

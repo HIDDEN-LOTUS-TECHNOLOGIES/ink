@@ -17,11 +17,11 @@ function imageFieldValues(item) {
   return values;
 }
 
-// https:// and data:image/ point off-chain. Recursive inscription content is
-// /content/<inscription id> (docs/src/inscriptions/recursion.md).
+// https://, data:image/, and ipfs:// point off-chain. Recursive inscription
+// content is /content/<inscription id> (docs/src/inscriptions/recursion.md).
 function isOffChainImageValue(value) {
   const text = String(value).trim();
-  return /^https?:\/\//i.test(text) || /^data:image\//i.test(text);
+  return /^https?:\/\//i.test(text) || /^data:image\//i.test(text) || /^ipfs:\/\//i.test(text);
 }
 
 function attributesOf(item) {
@@ -120,7 +120,7 @@ export class MetadataValidator {
     if (offChainImages > 0) {
       warnings.push({
         field: 'image',
-        message: `${offChainImages} on-chain ${offChainImages === 1 ? 'row uses' : 'rows use'} an off-chain image (https:// or data:image/). The inscribed file is the image. A recursive image is /content/<inscription id>.`,
+        message: `${offChainImages} on-chain ${offChainImages === 1 ? 'row uses' : 'rows use'} an off-chain image (https://, data:image/, or ipfs://). The inscribed file is the image. A recursive image is /content/<inscription id>.`,
       });
     }
     warnings.push(...this.traitHygiene(data));
