@@ -147,6 +147,8 @@ test('malformed inscription ids are reported and left out of the merge', () => {
   assert.deepEqual(result.outputs.magicEden.map((row) => row.id), [A, B]);
   assert.equal(result.validation.stats.badIds, 0);
   assert.match(formatReport(result.report), /Malformed inscription ids: 3\./);
+  assert.match(formatReport(result.report), /not an inscription id/);
+  assert.match(formatReport(result.report), new RegExp(`${short}: not an inscription id`));
 });
 
 test('a traits file with no ids joins by row order and warns', () => {
@@ -275,6 +277,29 @@ test('JSON trait arrays and id-keyed objects join on inscription id', () => {
   assert.equal(keyed.items[0].t.Hat, 'cap');
   assert.equal(keyed.items[1].name, 'Bee');
   assert.equal(keyed.items[1].t.Hat, 'none');
+});
+
+test('a bad key on a keyed traits object records why it is not an inscription id', () => {
+  const bad = `${'c'.repeat(64)}i01`;
+  const result = merged(`${A}\n`, JSON.stringify({
+    [A]: { name: 'Aye', Hat: 'cap' },
+    [bad]: { name: 'Nope', Hat: 'x' },
+  }));
+  const row = result.report.malformedIds.find((item) => item.value === bad);
+  assert.ok(row);
+  assert.equal(row.source, 'traits');
+  assert.equal(row.reason, 'index has a leading zero');
+  const plain = merged(`${A}\n`, JSON.stringify({
+    [A]: { name: 'Aye', Hat: 'cap' },
+    'not-an-id': { name: 'Nope', Hat: 'x' },
+  }));
+  assert.equal(plain.report.malformedIds.find((item) => item.value === 'not-an-id').reason, 'not an inscription id');
+});
+
+test('the merge report and issue list wrap long ids', () => {
+  const css = read('kit/merge/merge.css');
+  assert.match(css, /#report\{[^}]*overflow-wrap:anywhere/);
+  assert.match(css, /#issues\{[^}]*overflow-wrap:anywhere/);
 });
 
 test('a number-keyed traits object joins by number and warns', () => {
