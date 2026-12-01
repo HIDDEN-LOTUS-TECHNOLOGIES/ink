@@ -1,0 +1,17 @@
+# Public pages are allowed. Everything else below is a repo file GitHub Pages still serves.
+User-agent: *
+Allow: /
+
+Disallow: /lab/
+Disallow: /assets/test/
+Disallow: /estimate/test/
+Disallow: /kit/test/
+Disallow: /lookup/test/
+Disallow: /plan/test/
+Disallow: /preflight/test/
+Disallow: /preflight/vendor/brotli-lib/LICENSE
+Disallow: /preflight/vendor/brotli-lib/LICENSE_THIRD_PARTY
+Disallow: /CNAME
+Disallow: /.nojekyll
+
+Sitemap: https://ink.hiddenlotus.tech/sitemap.xml
