@@ -83,6 +83,19 @@ test('tool pages share the header and do not add a signet lab link', () => {
   assert.match(read('kit/kit.css'), /text-transform:none/);
 });
 
+test('issue lists wrap long inscription ids', () => {
+  const css = read('assets/ink.css');
+  const rule = css.match(/[^{}]*#issues[^{}]*\{overflow-wrap:anywhere\}/);
+  assert.ok(rule, css);
+  assert.match(rule[0], /#issues,/);
+  assert.match(rule[0], /#issues li/);
+  for (const path of ['kit/index.html', 'preflight/index.html']) {
+    const html = read(path);
+    assert.match(html, /id="issues"/, path);
+    assert.match(html, /assets\/ink\.css/, path);
+  }
+});
+
 test('previews use allow-scripts only and the kit states the parent-spend rule', () => {
   const home = read('assets/ink.js');
   const lookup = read('lookup/lookup.js');

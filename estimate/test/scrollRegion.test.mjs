@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { applyScrollRegion } from '../scrollRegion.js';
 
@@ -13,4 +14,11 @@ test('a scrollable table region is focusable and named', () => {
   assert.equal(attrs['aria-label'], 'Batch file sizes');
   applyScrollRegion(wrap, 'Inscription size');
   assert.equal(attrs['aria-label'], 'Inscription size');
+});
+
+test('plan and estimate call applyScrollRegion', () => {
+  const plan = readFileSync(new URL('../../plan/plan.js', import.meta.url), 'utf8');
+  const estimate = readFileSync(new URL('../estimate.js', import.meta.url), 'utf8');
+  assert.match(plan, /applyScrollRegion\(/);
+  assert.match(estimate, /applyScrollRegion\(/);
 });
