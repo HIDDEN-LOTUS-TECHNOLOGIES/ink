@@ -722,6 +722,11 @@ export function formatReport(report) {
   lines.push(`Traits with no id: ${report.traitsWithNoId.length}.`);
   lines.push(`Duplicate ids: ${report.duplicateIds.length}.`);
   lines.push(`Malformed inscription ids: ${report.malformedIds.length}.`);
+  for (const row of report.malformedIds) {
+    const value = row.value || '(empty)';
+    const why = row.reason ? `: ${row.reason}` : '';
+    lines.push(`${row.source} file, row ${row.index}: ${value}${why}.`);
+  }
   if (report.namesFromNumber?.length) lines.push(NAME_FALLBACK_NOTE);
   if (report.needsReview) lines.push(reviewNote(report));
   return lines.join('\n');

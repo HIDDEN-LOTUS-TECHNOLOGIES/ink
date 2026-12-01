@@ -38,7 +38,7 @@ Fordefi is a default adapter and uses the same `wallet_connect` / `signPsbt` pat
 
 ## Leather, OKX, Phantom
 
-[Magic Eden ended support for its wallet on 1 May 2026](https://help.magiceden.io/en/articles/13885539), so it is not listed here.
+[Magic Eden ended support for its wallet on 1 April 2026 and planned a full shutdown on 1 May 2026](https://help.magiceden.io/en/articles/13885539), so it is not listed here.
 
 None of these three are default adapters in 0.19.0. If one of them has pushed an entry into `window.btc_providers`, the picker lists it and connect tries Sats Connect `wallet_connect` on `window[<id>]`. That only works when the object at that id speaks Sats Connect. The fallbacks below are what their docs say to call instead. This page does not call them.
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TIER_CUT, standardScores } from '../../assets/rarity.js';
 import { normalizeCollection, partitionByInscriptionId } from '../convert.js';
-import { MetadataValidator } from '../metadataValidator.js';
+import { MetadataValidator, byteSize } from '../metadataValidator.js';
 
 const id = (ch, n = 0) => `${ch.repeat(64)}i${n}`;
 
@@ -88,6 +88,34 @@ test('CBOR metadata checks', () => {
   assert.equal(MetadataValidator.validateCBORMetadata({ name: 'Test', image: 'data:image/png;base64,aaaa' }).valid, true);
   assert.equal(MetadataValidator.validateCBORMetadata({ name: 'Test', attributes: [{ trait_type: 'Background', value: 'Blue' }, { trait_type: 'Rarity', value: 5 }] }).valid, true);
   assert.equal(MetadataValidator.validateCBORMetadata({ name: 'Test', attributes: [{ trait_type: '', value: 'Bad' }, { trait_type: 'Missing', value: null }] }).valid, false);
+});
+
+test('a large collection of small items does not fail, and one oversized item does', () => {
+  const row = (n) => ({
+    id: `${(n + 1).toString(16).padStart(64, '0')}i0`,
+    name: `Item ${n + 1}`,
+    attributes: [{ trait_type: 'Hat', value: 'cap' }],
+  });
+  const many = MetadataValidator.validateComplete(JSON.stringify(Array.from({ length: 3000 }, (_, n) => row(n))));
+  assert.equal(many.valid, true);
+  assert.equal(many.errors.filter((e) => e.field === 'fileSize').length, 0);
+  assert.doesNotMatch(many.summary, /❌/);
+  const largest = many.warnings.find((w) => /Largest item Tag 5 field/.test(w.message));
+  assert.ok(largest);
+  assert.equal(largest.severity, 'info');
+  assert.match(largest.message, /390,000 weight units should be safe/);
+  const fileNote = many.warnings.find((w) => /collection file is not one inscription/.test(w.message));
+  assert.equal(fileNote.severity, 'info');
+  assert.ok(byteSize(JSON.stringify(Array.from({ length: 3000 }, (_, n) => row(n)))) > 400_000);
+
+  const big = MetadataValidator.validateComplete(JSON.stringify([{
+    id: `${'a'.repeat(64)}i0`,
+    name: 'Big',
+    attributes: [{ trait_type: 'Hat', value: 'x'.repeat(401 * 1024) }],
+  }]));
+  assert.equal(big.valid, false);
+  assert.match(big.summary, /❌/);
+  assert.ok(big.errors.some((e) => e.field === 'fileSize' && e.severity === 'critical' && /400,000 weight-unit cap/.test(e.message)));
 });
 
 test('file size uses Tag 5 CBOR weight and approximates when the text is not JSON', () => {

@@ -60,9 +60,8 @@ test('assertBody rejects an empty body and the reveal probe rejects an overweigh
 
 test('wallet notes omit the shut-down Magic Eden wallet', () => {
   const doc = readFileSync(new URL('../WALLETS.md', import.meta.url), 'utf8');
-  assert.match(doc, /Magic Eden ended support for its wallet on 1 May 2026/);
+  assert.match(doc, /Magic Eden ended support for its wallet on 1 April 2026 and planned a full shutdown on 1 May 2026/);
   assert.match(doc, /https:\/\/help\.magiceden\.io\/en\/articles\/13885539/);
-  assert.doesNotMatch(doc, /shut down on 1 May 2026/);
   assert.match(doc, /## Leather, OKX, Phantom/);
   assert.doesNotMatch(doc, /### Magic Eden|window\.magicEden|docs-wallet\.magiceden\.io/);
 });

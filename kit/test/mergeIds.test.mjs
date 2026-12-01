@@ -147,6 +147,8 @@ test('malformed inscription ids are reported and left out of the merge', () => {
   assert.deepEqual(result.outputs.magicEden.map((row) => row.id), [A, B]);
   assert.equal(result.validation.stats.badIds, 0);
   assert.match(formatReport(result.report), /Malformed inscription ids: 3\./);
+  assert.match(formatReport(result.report), /not an inscription id/);
+  assert.match(formatReport(result.report), new RegExp(`${short}: not an inscription id`));
 });
 
 test('a traits file with no ids joins by row order and warns', () => {
