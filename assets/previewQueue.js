@@ -33,6 +33,21 @@ export function createPreviewQueue(cap) {
       active = 0;
       for (const job of jobs) job.cancel?.();
     },
+    dismiss(pv) {
+      if (!pv) return;
+      for (let i = pending.length - 1; i >= 0; i -= 1) {
+        if (pending[i].pv === pv) pending.splice(i, 1);
+      }
+      let freed = false;
+      for (const job of [...running]) {
+        if (job.pv !== pv) continue;
+        if (!running.delete(job)) continue;
+        active -= 1;
+        freed = true;
+        job.cancel?.();
+      }
+      if (freed) pump();
+    },
     get active() { return active; },
     get pending() { return pending.length; },
   };

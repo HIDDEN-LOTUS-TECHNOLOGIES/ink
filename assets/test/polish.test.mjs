@@ -96,6 +96,20 @@ test('issue lists wrap long inscription ids', () => {
   }
 });
 
+test('orphanz card ink sits on a light tile and ordie frames load after insertion', () => {
+  const css = read('assets/ink.css');
+  const home = read('assets/ink.js');
+  assert.match(css, /\.card\.orph \.pv,\.card\.orph \.pv img\{background:#e4dfd4\}/);
+  const factory = home.slice(home.indexOf('const mkFrame'), home.indexOf('const armFrame'));
+  assert.match(factory, /f\.sandbox=SB/);
+  assert.match(factory, /f\.loading=lazy\?'lazy':'eager'/);
+  assert.doesNotMatch(factory, /\.src=/);
+  assert.match(home, /pv\.appendChild\(frame\);\s*armFrame\(frame,id\)/);
+  assert.match(home, /new IntersectionObserver/);
+  assert.doesNotMatch(home, /previewIO\.unobserve/);
+  assert.match(home, /outsideGap\(entry\)>FAR/);
+});
+
 test('previews use allow-scripts only and the kit states the parent-spend rule', () => {
   const home = read('assets/ink.js');
   const lookup = read('lookup/lookup.js');
