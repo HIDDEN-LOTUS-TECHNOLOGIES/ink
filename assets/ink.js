@@ -9,35 +9,47 @@ const img=id=>`<img loading="lazy" width="640" height="640" src="${O}/content/${
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ord's explorer sandboxes inscription previews with allow-scripts only.
 const SB='allow-scripts';
-const mkFrame=id=>{const f=document.createElement('iframe');f.src=`${O}/preview/${id}`;f.loading='eager';f.sandbox=SB;f.title='Inscription preview';f.width='640';f.height='640';f.style.cssText='width:100%;height:100%;border:0;pointer-events:none';f.dataset.id=id;return f};
+const NEAR='240px 0px',FAR=800;
+// Build the frame first. These HTML inscriptions size a canvas once from
+// innerWidth on load; setting src while the frame is detached reports 0 and
+// leaves the inscription's white page blank.
+const mkFrame=lazy=>{const f=document.createElement('iframe');f.loading=lazy?'lazy':'eager';f.sandbox=SB;f.title='Inscription preview';f.width='640';f.height='640';f.style.cssText='width:100%;height:100%;border:0;pointer-events:none';return f};
+const armFrame=(f,id)=>{f.dataset.id=id;if(f.isConnected)void f.clientWidth;f.src=`${O}/preview/${id}`};
+const onPreviewLoad=(f,fn)=>f.addEventListener('load',()=>{if(!String(f.src).includes('/preview/'))return;fn()});
 const livePv=pv=>pv.querySelector('iframe[src*="preview/"]');
-const stopPv=pv=>{pv.querySelectorAll('iframe').forEach(f=>{f.src='about:blank';f.remove()})};
+const stopPv=pv=>{previews.dismiss(pv);const cancel=mounts.get(pv);if(cancel){mounts.delete(pv);cancel()}pv.querySelectorAll('iframe').forEach(f=>{f.src='about:blank';f.remove()})};
+const mounts=new WeakMap();
 const replayPv=(pv,id)=>{
- if(reduce()){if(!livePv(pv))pv.appendChild(mkFrame(id));return}
+ if(reduce()){if(!livePv(pv)){const f=mkFrame(false);pv.appendChild(f);armFrame(f,id)}return}
  pv.classList.add('pv-wait');pv.classList.remove('pv-ready');
  stopPv(pv);
- const frame=mkFrame(id);
- frame.addEventListener('load',()=>{pv.classList.remove('pv-wait');pv.classList.add('pv-ready')});
+ const frame=mkFrame(false);
+ onPreviewLoad(frame,()=>{pv.classList.remove('pv-wait');pv.classList.add('pv-ready')});
  pv.appendChild(frame);
+ armFrame(frame,id);
 };
 const previews=createPreviewQueue(PREVIEW_CAP);
 let previewIO=null;
 function mountPreview(pv,id,done){
  if(!pv.isConnected||livePv(pv)){done();return ()=>{}}
- const frame=mkFrame(id);
+ const frame=mkFrame(true);
  let settled=false,timer=0;
  const finish=()=>{
   if(settled)return;
   settled=true;
   if(timer)clearInterval(timer);
-  if(pv.isConnected){pv.classList.remove('pv-wait');pv.classList.add('pv-ready')}
+  mounts.delete(pv);
+  if(pv.isConnected&&livePv(pv)){pv.classList.remove('pv-wait');pv.classList.add('pv-ready')}
   done();
  };
- frame.addEventListener('load',finish);
+ onPreviewLoad(frame,finish);
  frame.addEventListener('error',finish);
  pv.appendChild(frame);
+ armFrame(frame,id);
  timer=setInterval(()=>{if(!frame.isConnected)finish()},400);
- return ()=>{if(timer)clearInterval(timer)};
+ const cancel=()=>{if(timer)clearInterval(timer);timer=0};
+ mounts.set(pv,cancel);
+ return cancel;
 }
 function enqueuePreview(pv){
  const id=pv.dataset.preview;
@@ -50,17 +62,30 @@ function enqueuePreview(pv){
   start(done){cancel=mountPreview(pv,id,done)},
  });
 }
+function outsideGap(entry){
+ if(entry.isIntersecting)return 0;
+ const root=entry.rootBounds,b=entry.boundingClientRect;
+ if(!root)return Infinity;
+ if(b.bottom<root.top)return root.top-b.bottom;
+ if(b.top>root.bottom)return b.top-root.bottom;
+ return 0;
+}
+function releasePreview(pv){
+ stopPv(pv);
+ pv.classList.remove('pv-ready');
+ pv.classList.add('pv-wait');
+}
 function observePreviews(root){
  const slots=[...root.querySelectorAll('[data-preview]')];
  if(typeof IntersectionObserver!=='function'){slots.forEach(enqueuePreview);return}
  if(!previewIO){
   previewIO=new IntersectionObserver(entries=>{
    for(const entry of entries){
-    if(!entry.isIntersecting)continue;
-    previewIO.unobserve(entry.target);
-    enqueuePreview(entry.target);
+    const pv=entry.target;
+    if(entry.isIntersecting)enqueuePreview(pv);
+    else if(outsideGap(entry)>FAR&&pv.querySelector('iframe'))releasePreview(pv);
    }
-  },{rootMargin:'240px 0px'});
+  },{rootMargin:NEAR});
  }
  slots.forEach(pv=>{
   if(livePv(pv))return;
@@ -73,14 +98,15 @@ document.addEventListener('error',e=>{
  const t=e.target;
  if(t.tagName!=='IMG'||!t.dataset.id||t.dataset.f||t.dataset.keep||t.closest('[data-ordie]'))return;
  t.dataset.f=1;
- const f=mkFrame(t.dataset.id);
+ const f=mkFrame(!t.closest('.art'));
  const pane=t.closest('.art');
  if(pane){
   f.removeAttribute('style');
   pane.classList.add('pv-wait');
-  f.addEventListener('load',()=>{pane.classList.remove('pv-wait');pane.classList.add('pv-ready')});
- }else f.loading='lazy';
+  onPreviewLoad(f,()=>{pane.classList.remove('pv-wait');pane.classList.add('pv-ready')});
+ }
  t.replaceWith(f);
+ armFrame(f,t.dataset.id);
 },true);
 const who=c=>String(c.creator).startsWith("{{")?"ITS CREATOR (CREDIT PENDING)":c.creator;
 // Linked X credit; avoid duplicating @handle when creator already is the handle
@@ -185,10 +211,11 @@ async function col(){
   const loaded=!ordie&&takeLoadedArt(b,i.name);
   if(loaded)slot.append(loaded);
   else if(ordie){
-   const f=mkFrame(i.id);f.removeAttribute('style');f.title=i.name;
+   const f=mkFrame(false);f.removeAttribute('style');f.title=i.name;
    slot.classList.add('pv-wait');
-   f.addEventListener('load',()=>{slot.classList.remove('pv-wait');slot.classList.add('pv-ready')});
+   onPreviewLoad(f,()=>{slot.classList.remove('pv-wait');slot.classList.add('pv-ready')});
    slot.append(f);
+   armFrame(f,i.id);
   }else{
    const im=document.createElement('img');
    im.src=`${O}/content/${i.id}`;im.alt=i.name;im.width=640;im.height=640;im.dataset.id=i.id;

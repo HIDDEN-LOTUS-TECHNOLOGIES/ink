@@ -69,3 +69,18 @@ test('the same element is not mounted twice', () => {
 test('refuses a cap below 1', () => {
   assert.throws(() => createPreviewQueue(0), /positive integer/);
 });
+
+test('dismiss cancels the running job for one element and starts the next', () => {
+  const queue = createPreviewQueue(1);
+  const pv = { isConnected: true };
+  let cancelled = 0;
+  let second = 0;
+  queue.enqueue({ pv, start() {}, cancel() { cancelled += 1; } });
+  queue.enqueue({ start() { second += 1; } });
+  assert.equal(queue.pending, 1);
+  queue.dismiss(pv);
+  assert.equal(cancelled, 1);
+  assert.equal(second, 1);
+  assert.equal(queue.active, 1);
+  assert.equal(queue.pending, 0);
+});
