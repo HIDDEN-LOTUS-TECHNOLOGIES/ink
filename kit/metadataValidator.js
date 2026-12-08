@@ -1,15 +1,17 @@
 // Ported from packz-framework src/services/MetadataValidator.ts (8e01e71).
-// Size policy: the kit inscribes Tag 5 metadata per item. Each item is encoded
-// as CBOR and measured with kit/cbor.js chunkedTagScriptBytes. Those script
-// bytes are witness weight. Warn when an item is over 390,000 weight units.
-// Fail only when an item is over 400,000 weight units.
+// Size policy: the kit inscribes Tag 5 metadata per item. Each row is
+// normalized, then measured as CBORGenerator.generateMetadata(...)
+// ({ name, attributes: [{ trait_type, value }] }), the same object
+// kit/kit.js Show metadata hex encodes. Script bytes from
+// chunkedTagScriptBytes are witness weight. Warn when an item is over
+// 390,000 weight units. Fail only when an item is over 400,000 weight units.
 // docs/src/guides/wallet.md says 390,000 weight units should be safe.
 // bitcoin::policy::MAX_STANDARD_TX_WEIGHT is 400,000.
 // The collection file's byte count is an informational note. It is not a reveal.
 // Trait hygiene warnings are reported only. Values are not rewritten.
 
-import { chunkedTagScriptBytes, encodeCbor } from './cbor.js';
-import { hasOffChainImageUrl, isGammaOnChainItem } from './convert.js';
+import { chunkedTagScriptBytes, encodeCbor, kitTag5ScriptBytes } from './cbor.js';
+import { hasOffChainImageUrl, isGammaOnChainItem, normalizeCollection } from './convert.js';
 import { isValidInscriptionId, parseCanonicalInscriptionId } from './inscriptionId.js';
 const OFFCHAIN_IMAGE_NOTE = 'These are off-chain image URLs, not on-chain metadata.';
 
@@ -230,11 +232,20 @@ export class MetadataValidator {
     }
   }
 
+  static tag5ItemWeight(item) {
+    try {
+      return kitTag5ScriptBytes(item);
+    } catch {
+      return null;
+    }
+  }
+
   static noteItemWeights(items, errors, warnings) {
+    const normalized = normalizeCollection(items);
     let largest = 0;
     let largestIndex = 0;
-    items.forEach((item, index) => {
-      const weight = this.tag5FieldWeightOf(item);
+    normalized.forEach((item, index) => {
+      const weight = this.tag5ItemWeight(item);
       if (weight == null) return;
       if (weight >= largest) {
         largest = weight;

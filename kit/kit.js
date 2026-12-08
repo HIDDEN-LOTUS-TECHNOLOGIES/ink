@@ -1,5 +1,5 @@
 import { rankByScore, standardScores, tierCounts, tierFor } from '../assets/rarity.js';
-import { CBORGenerator, estimateAddedVbytes, toHex } from './cbor.js';
+import { CBORGenerator, encodeKitTag5, estimateAddedVbytes, toHex } from './cbor.js';
 import { csvToItems, itemsToCsv, parseMetadataCSV } from './metadataCsv.js';
 import { MetadataValidator } from './metadataValidator.js';
 import { isGammaOnChain, isInkItem, itemLabel, normalizeCollection, partitionByInscriptionId, sameItems, toIdList, toMagicEden, toUnisatInscriptions, toUnisatMeta } from './convert.js';
@@ -210,10 +210,7 @@ $('#cborShow').addEventListener('click', () => {
   const n = Number($('#cborPick').value);
   const item = rankedRows().find((r) => r.n === n);
   if (!item) return;
-  const gen = new CBORGenerator({ collectionName: item.name.replace(/ #\d+$/, '') || 'Collection' });
-  const traits = Object.entries(item.t).map(([trait_type, value]) => ({ trait_type, value: String(value) }));
-  const meta = gen.generateMetadata(item.n, traits);
-  const bytes = gen.encodeCBOR(meta);
+  const bytes = encodeKitTag5(item);
   $('#cborOut').textContent = `${toHex(bytes)}\n${bytes.length} bytes, about ${estimateAddedVbytes(bytes.length)} added vbytes.`;
 });
 

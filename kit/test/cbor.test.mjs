@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { propertiesFieldBytes } from '../../estimate/size.js';
-import { CBORGenerator, cborUtils, chunkedTagScriptBytes, decodeCbor, encodeCbor, estimateAddedVbytes } from '../cbor.js';
+import { CBORGenerator, cborUtils, chunkedTagScriptBytes, decodeCbor, encodeCbor, encodeKitTag5, estimateAddedVbytes, kitTag5Metadata, kitTag5ScriptBytes } from '../cbor.js';
 
 const config = {
   collectionName: 'Test Collection',
@@ -62,6 +62,27 @@ test('validates metadata and catches missing trait types', () => {
   const bad = gen.validateMetadata({ name: 'X', attributes: [{ trait_type: '', value: 'nope' }] });
   assert.equal(bad.valid, false);
   assert.match(bad.errors.join(' '), /trait_type/);
+});
+
+test('Show metadata hex encodes generateMetadata, not the raw row', () => {
+  const item = { name: 'Ord Puppets #12', n: 12, t: { Count: 5, Hat: 'cap' } };
+  const gen = new CBORGenerator({ collectionName: item.name.replace(/ #\d+$/, '') || 'Collection' });
+  const traits = Object.entries(item.t).map(([trait_type, value]) => ({ trait_type, value: String(value) }));
+  const meta = gen.generateMetadata(item.n, traits);
+  assert.deepEqual(kitTag5Metadata(item), meta);
+  assert.deepEqual(meta, {
+    name: 'Ord Puppets #12',
+    attributes: [
+      { trait_type: 'Count', value: '5' },
+      { trait_type: 'Hat', value: 'cap' },
+    ],
+  });
+  assert.deepEqual(kitTag5Metadata({ name: 'Plain', n: 3, t: {} }), { name: 'Plain #3', attributes: [] });
+  const bytes = gen.encodeCBOR(meta);
+  assert.equal(kitTag5ScriptBytes(item), chunkedTagScriptBytes(bytes.length));
+  assert.equal(encodeKitTag5(item).length, bytes.length);
+  const source = readFileSync(new URL('../kit.js', import.meta.url), 'utf8');
+  assert.match(source, /encodeKitTag5\(item\)/);
 });
 
 test('round-trips strings, arrays, maps, and integers', () => {
