@@ -228,11 +228,18 @@ async function col(){
  $('#dlg').onclick=e=>{if(e.target.id==='dlg')e.target.close()};
  if(orph){
   // Opposite fosterz (light ground, black ink). Lit mid-high so hue is visible (sat forced 0 at lit≤8 or ≥92).
-  const g=$('#g'),H0=0,L0=72;
-  const applyBg=()=>{const h=+$('#hue').value,l=+$('#lit').value,s=l<=8||l>=92?0:100;const col=`hsl(${h} ${s}% ${l}%)`;g.style.setProperty('--tile-bg',col);g.style.setProperty('--hue',String(h));$('#hue').style.setProperty('--thumb',`hsl(${h} 100% 50%)`);$('#lit').style.setProperty('--mid',`hsl(${h} 100% 50%)`);g.classList.toggle('dark-tiles',l<55)};
-  const setGlitch=on=>{ $('#glitch').checked=on;g.classList.toggle('glitch-on',on) };
+  const g=$('#g'),dlg=$('#dlg'),H0=0,L0=72;
+  const syncDlg=()=>{
+   dlg.classList.add('orphanz');
+   const on=g.classList.contains('glitch-on');
+   dlg.classList.toggle('glitch-on',on);
+   dlg.classList.toggle('dark-tiles',on&&g.classList.contains('dark-tiles'));
+   dlg.style.setProperty('--tile-bg',g.style.getPropertyValue('--tile-bg'));
+  };
+  const applyBg=()=>{const h=+$('#hue').value,l=+$('#lit').value,s=l<=8||l>=92?0:100;const col=`hsl(${h} ${s}% ${l}%)`;g.style.setProperty('--tile-bg',col);g.style.setProperty('--hue',String(h));$('#hue').style.setProperty('--thumb',`hsl(${h} 100% 50%)`);$('#lit').style.setProperty('--mid',`hsl(${h} 100% 50%)`);g.classList.toggle('dark-tiles',l<55);syncDlg()};
+  const setGlitch=on=>{ $('#glitch').checked=on;g.classList.toggle('glitch-on',on);syncDlg() };
   $('#hue').oninput=applyBg;$('#lit').oninput=applyBg;
-  $('#glitch').onchange=e=>g.classList.toggle('glitch-on',e.target.checked);
+  $('#glitch').onchange=e=>{g.classList.toggle('glitch-on',e.target.checked);syncDlg()};
   $('#bgreset').onclick=()=>{ $('#hue').value=H0;$('#lit').value=L0;applyBg() };
   $('#hue').value=H0;$('#lit').value=L0;
   setGlitch(!reduce());

@@ -124,8 +124,18 @@ input[type=search],input[type=file],input[type=number],textarea{text-transform:n
 .ctrl input[type=range].hue::-moz-range-thumb,.ctrl input[type=range].lit::-moz-range-thumb{width:11px;height:18px;border-radius:0;border:1px solid var(--acc);background:var(--bg);cursor:pointer}
 .ctrl input[type=range].lit::-moz-range-thumb{background:var(--mid,#888);border-color:var(--fg)}
 .ctrl input[type=range].hue::-moz-range-track,.ctrl input[type=range].lit::-moz-range-track{height:10px;border-radius:0;border:0;background:transparent}
-#g.orphanz .item .pv{background:var(--tile-bg,#000)}
-#g.orphanz.dark-tiles .item .pv img{filter:invert(1)}
+/* Black ink, no ground. .item .pv img{background:#111} paints over --tile-bg, so the
+   lines sit on #111 (~1.2:1) and hue/lit never show. Invert flips that square to
+   #eee with white lines. Keep the img clear. Glitch off is the warm paper;
+   glitch on follows the sliders, and a dark frame inverts the ink only. */
+#g.orphanz .item .pv{background:#e4dfd4}
+#g.orphanz .item .pv img{background:transparent;color-scheme:only light}
+#g.orphanz.glitch-on .item .pv{background:var(--tile-bg,#e4dfd4)}
+#g.orphanz.glitch-on.dark-tiles .item .pv img{filter:invert(1)}
+#dlg.orphanz .art{background:#e4dfd4}
+#dlg.orphanz .art img{background:transparent;color-scheme:only light}
+#dlg.orphanz.glitch-on .art{background:var(--tile-bg,#e4dfd4)}
+#dlg.orphanz.glitch-on.dark-tiles .art img{filter:invert(1)}
 @keyframes orphglitch{0%,86%,100%{filter:none;transform:none}88%{filter:invert(1);transform:translateX(1px)}90%,95%{filter:invert(1);transform:none}97%{filter:none;transform:translateX(-1px)}}
 #g.orphanz.glitch-on .item{animation:orphglitch 12s steps(1) infinite}
 #g.orphanz.glitch-on .item:nth-child(3n+1){animation-delay:-2.5s}

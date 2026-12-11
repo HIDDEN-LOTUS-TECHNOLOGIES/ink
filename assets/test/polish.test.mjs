@@ -100,6 +100,12 @@ test('orphanz card ink sits on a light tile and ordie frames load after insertio
   const css = read('assets/ink.css');
   const home = read('assets/ink.js');
   assert.match(css, /\.card\.orph \.pv,\.card\.orph \.pv img\{background:#e4dfd4\}/);
+  assert.match(css, /#g\.orphanz \.item \.pv\{background:#e4dfd4\}/);
+  assert.match(css, /#g\.orphanz \.item \.pv img\{background:transparent;color-scheme:only light\}/);
+  assert.match(css, /#g\.orphanz\.glitch-on \.item \.pv\{background:var\(--tile-bg,#e4dfd4\)\}/);
+  assert.match(css, /#g\.orphanz\.glitch-on\.dark-tiles \.item \.pv img\{filter:invert\(1\)\}/);
+  assert.doesNotMatch(css, /#g\.orphanz \.item \.pv\{background:var\(--tile-bg,#000\)\}/);
+  assert.match(home, /dlg\.classList\.toggle\('glitch-on',on\)/);
   const factory = home.slice(home.indexOf('const mkFrame'), home.indexOf('const armFrame'));
   assert.match(factory, /f\.sandbox=SB/);
   assert.match(factory, /f\.loading=lazy\?'lazy':'eager'/);
