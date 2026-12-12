@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TIER_CUT, standardScores } from '../../assets/rarity.js';
+import { chunkedTagScriptBytes, encodeCbor, kitTag5ScriptBytes } from '../cbor.js';
 import { normalizeCollection, partitionByInscriptionId } from '../convert.js';
 import { MetadataValidator, byteSize } from '../metadataValidator.js';
 
@@ -320,4 +321,148 @@ test('validator and id exporters agree, including uppercase and a leading zero',
     'not an inscription id',
   ]);
   assert.ok(dropped.every((row) => row.reason && row.id));
+});
+
+function statedWeight(message) {
+  const match = String(message).match(/([\d,]+) weight units/);
+  assert.ok(match, message);
+  return Number(match[1].replaceAll(',', ''));
+}
+
+function largestNote(result) {
+  return result.warnings.find((row) => /Largest item Tag 5 field/.test(row.message));
+}
+
+test('per-item Tag 5 weight matches Show metadata hex', () => {
+  const ink = {
+    n: 1,
+    name: 'Ord Puppets #1',
+    id: `${'a'.repeat(64)}i0`,
+    t: {
+      background: 'FUDenza',
+      clothe: 'monk',
+      notes: 'intellect',
+      hand: 'fiat',
+      body: 'bera',
+      extra: 'ciggy',
+      face: 'uwu',
+      hat: 'tinfoil',
+    },
+    score: 157.6508,
+  };
+  const normalized = normalizeCollection([ink])[0];
+  const kit = kitTag5ScriptBytes(normalized);
+  const raw = chunkedTagScriptBytes(encodeCbor(ink).length);
+  assert.ok(kit > raw);
+  assert.ok(kit - raw >= 32 && kit - raw <= 96);
+  const inkResult = MetadataValidator.validateFileSize(JSON.stringify([ink]));
+  assert.equal(statedWeight(largestNote(inkResult).message), kit);
+  assert.equal(inkResult.errors.length, 0);
+
+  const magicEden = {
+    id: ink.id,
+    meta: {
+      name: 'Ord Puppets #1',
+      attributes: Object.entries(ink.t).map(([trait_type, value]) => ({ trait_type, value })),
+    },
+  };
+  const fromEden = kitTag5ScriptBytes(normalizeCollection([magicEden])[0]);
+  assert.equal(fromEden, kit);
+  assert.ok(chunkedTagScriptBytes(encodeCbor(magicEden).length) > fromEden);
+  const edenResult = MetadataValidator.validateFileSize(JSON.stringify([magicEden]));
+  assert.equal(statedWeight(largestNote(edenResult).message), fromEden);
+
+  const gamma = { file: '1.png', meta: { name: 'One', attributes: [{ trait_type: 'Hat', value: 'cap' }] } };
+  const gammaKit = kitTag5ScriptBytes(normalizeCollection([gamma])[0]);
+  const gammaResult = MetadataValidator.validateFileSize(JSON.stringify([gamma]));
+  assert.equal(statedWeight(largestNote(gammaResult).message), gammaKit);
+  assert.notEqual(gammaKit, chunkedTagScriptBytes(encodeCbor(gamma).length));
+
+  const rows = Array.from({ length: 10 }, (_, i) => ({
+    id: `${(i + 1).toString(16).padStart(64, '0')}i0`,
+    name: 'Puppet',
+    attributes: [{ trait_type: 'Hat', value: i === 9 ? 'brimstone' : 'cap' }],
+  }));
+  const asLoaded = normalizeCollection(rows);
+  assert.equal(asLoaded[9].n, 10);
+  const onPage = kitTag5ScriptBytes(asLoaded[9]);
+  const alone = kitTag5ScriptBytes(normalizeCollection([rows[9]])[0]);
+  assert.notEqual(onPage, alone);
+  const paged = MetadataValidator.validateFileSize(JSON.stringify(rows));
+  const note = largestNote(paged);
+  assert.match(note.message, /item #9/);
+  assert.equal(statedWeight(note.message), onPage);
+});
+
+test('item weight thresholds follow the kit Tag 5 object', () => {
+  function inkItem(len) {
+    return {
+      n: 1,
+      name: 'Ord Puppets #1',
+      id: `${'b'.repeat(64)}i0`,
+      t: {
+        background: 'FUDenza',
+        clothe: 'monk',
+        notes: 'intellect',
+        hand: 'fiat',
+        body: 'bera',
+        extra: 'ciggy',
+        face: 'uwu',
+        hat: 'x'.repeat(len),
+      },
+      score: 157.6508,
+    };
+  }
+  function edenItem(len) {
+    return {
+      id: `${'c'.repeat(64)}i0`,
+      meta: { name: 'Ord Puppets #1', attributes: [{ trait_type: 'hat', value: 'x'.repeat(len) }] },
+    };
+  }
+  function weights(item) {
+    return {
+      raw: chunkedTagScriptBytes(encodeCbor(item).length),
+      kit: kitTag5ScriptBytes(normalizeCollection([item])[0]),
+    };
+  }
+  function smallest(make, pred) {
+    let lo = 0;
+    let hi = 420_000;
+    let found = null;
+    while (lo <= hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (pred(weights(make(mid)))) {
+        found = mid;
+        hi = mid - 1;
+      } else lo = mid + 1;
+    }
+    assert.notEqual(found, null);
+    return found;
+  }
+
+  const warnLen = smallest(inkItem, (row) => row.kit > 390_000);
+  const warn = weights(inkItem(warnLen));
+  assert.ok(warn.raw <= 390_000 && warn.kit > 390_000 && warn.kit <= 400_000);
+  const warned = MetadataValidator.validateComplete(JSON.stringify([inkItem(warnLen)]));
+  assert.equal(warned.valid, true);
+  const warnRow = warned.warnings.find((row) => row.field === 'fileSize' && row.severity !== 'info');
+  assert.equal(statedWeight(warnRow.message), warn.kit);
+  assert.match(warnRow.message, /390,000 weight units should be safe/);
+  assert.equal(statedWeight(largestNote(warned).message), warn.kit);
+
+  const failLen = smallest(inkItem, (row) => row.kit > 400_000);
+  const fail = weights(inkItem(failLen));
+  assert.ok(fail.raw <= 400_000 && fail.kit > 400_000);
+  const failed = MetadataValidator.validateComplete(JSON.stringify([inkItem(failLen)]));
+  assert.equal(failed.valid, false);
+  const failRow = failed.errors.find((row) => row.field === 'fileSize' && row.severity === 'critical');
+  assert.equal(statedWeight(failRow.message), fail.kit);
+  assert.match(failRow.message, /400,000 weight-unit cap/);
+
+  const rawOver = smallest(edenItem, (row) => row.raw > 400_000);
+  const underKit = weights(edenItem(rawOver));
+  assert.ok(underKit.raw > 400_000 && underKit.kit <= 400_000);
+  const kept = MetadataValidator.validateComplete(JSON.stringify([edenItem(rawOver)]));
+  assert.equal(kept.errors.filter((row) => row.field === 'fileSize').length, 0);
+  assert.equal(statedWeight(largestNote(kept).message), underKit.kit);
 });
