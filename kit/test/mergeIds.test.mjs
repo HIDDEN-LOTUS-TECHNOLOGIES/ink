@@ -536,7 +536,7 @@ test('merge page is noindex, self-only, and does not fetch or sign', () => {
   assert.match(html, /id="content"/);
   assert.match(html, /class="mark" href="\/"/);
   assert.match(html, /<footer class="wrap">/);
-  assert.match(html, /ink\.css\?v=polish2/);
+  assert.match(html, /ink\.css\?v=e1/);
   assert.match(html, /class="page-title"/);
   assert.match(html, /Merge IDs \+ traits/);
   assert.match(html, /for="ids-file"/);

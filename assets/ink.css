@@ -18,9 +18,8 @@ img,svg{max-width:100%}
 header.wrap{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-width:0;padding:1.25rem 1.5rem;border-bottom:1px solid var(--line)}
 footer.wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;min-width:0;margin-top:5rem;padding:2rem 1.5rem;border-top:1px solid var(--line);color:var(--mut);font-size:.85rem}
 footer.wrap span{min-width:0;overflow-wrap:anywhere}
-.mark{display:flex;gap:.75rem;align-items:center;min-width:0}.mark img{width:34px;height:34px;flex:none}
-.sys,.mark span{font:700 .75rem/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
-.mark b{color:var(--fg)}.mark em{font-style:normal;color:var(--acc)}
+.mark{display:flex;align-items:center;min-width:0}.mark img{height:34px;width:auto;aspect-ratio:283/120;max-width:none;flex:none}
+.sys{font:700 .75rem/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
 .crumb{margin:0 0 .75rem;color:var(--mut);font:700 .8rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase}
 .crumb a{color:var(--acc)}
 .pips{display:flex;gap:4px}.pips i{width:6px;height:6px;border-radius:50%;display:block}
