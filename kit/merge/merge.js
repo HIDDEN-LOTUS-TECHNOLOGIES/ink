@@ -1,4 +1,4 @@
-import { NAME_FALLBACK_NOTE, displaySummary, mergeIdsAndTraits, reviewNote, statusLine, unpairedLines } from '../mergeIds.js';
+import { NAME_FALLBACK_NOTE, displaySummary, malformedLine, mergeIdsAndTraits, reviewNote, statusLine, unpairedLines } from '../mergeIds.js';
 
 const $ = (sel) => document.querySelector(sel);
 const downloadButtons = ['#toInscriptions', '#toJson', '#toIds', '#toMeta'];
@@ -97,7 +97,7 @@ function render(result) {
     listBlock('Ids with no traits', report.idsWithNoTraits),
     listBlock('Traits with no id', report.traitsWithNoId.map(gapLabel)),
     listBlock('Duplicate ids', report.duplicateIds.map((row) => `${row.id} (${row.source} file, ${row.count})`)),
-    listBlock('Malformed inscription ids', report.malformedIds.map((row) => `${row.source} file, row ${row.index}: ${row.value || '(empty)'}`)),
+    listBlock('Malformed inscription ids', report.malformedIds.map(malformedLine)),
   ].join('');
   $('#report').innerHTML = `${warning}<p class="counts">${esc(counts)}</p>${lists}`;
   renderValidation(result.validation, report);

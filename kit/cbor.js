@@ -141,6 +141,10 @@ export function estimateAddedVbytes(byteLength) {
   return Math.ceil(chunkedTagScriptBytes(byteLength) / 4);
 }
 
+function metadataCbor(metadata) {
+  return encodeCbor(JSON.parse(JSON.stringify(metadata)));
+}
+
 export class CBORGenerator {
   constructor(config) {
     this.config = config;
@@ -158,8 +162,7 @@ export class CBORGenerator {
 
   encodeCBOR(metadata) {
     try {
-      const clean = JSON.parse(JSON.stringify(metadata));
-      const bytes = encodeCbor(clean);
+      const bytes = metadataCbor(metadata);
       console.info('Generated CBOR metadata', { name: metadata.name, attributes: metadata.attributes.length, size: bytes.length });
       return bytes;
     } catch (error) {
@@ -178,6 +181,27 @@ export class CBORGenerator {
     });
     return { valid: errors.length === 0, errors };
   }
+}
+
+// Show metadata hex in kit/kit.js. The inscribed object is
+// { name: "<collection> #<n>", attributes: [{ trait_type, value }] }.
+// collectionName is the item name with a trailing " #123" removed.
+export function kitTag5Metadata(item) {
+  const collectionName = String(item?.name ?? '').replace(/ #\d+$/, '') || 'Collection';
+  const traits = Object.entries(item?.t || {}).map(([trait_type, value]) => ({
+    trait_type,
+    value: String(value),
+  }));
+  return new CBORGenerator({ collectionName }).generateMetadata(item?.n, traits);
+}
+
+export function kitTag5ScriptBytes(item) {
+  return chunkedTagScriptBytes(metadataCbor(kitTag5Metadata(item)).length);
+}
+
+export function encodeKitTag5(item) {
+  // encodeCBOR only encodes the object it is given. Config is not read.
+  return new CBORGenerator({}).encodeCBOR(kitTag5Metadata(item));
 }
 
 export const cborUtils = {

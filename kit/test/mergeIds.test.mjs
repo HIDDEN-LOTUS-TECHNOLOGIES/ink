@@ -12,6 +12,7 @@ import {
   ORDER_WARNING,
   displaySummary,
   formatReport,
+  malformedLine,
   mergeIdsAndTraits,
   parseCsvRecords,
   parseIdsFile,
@@ -149,6 +150,23 @@ test('malformed inscription ids are reported and left out of the merge', () => {
   assert.match(formatReport(result.report), /Malformed inscription ids: 3\./);
   assert.match(formatReport(result.report), /not an inscription id/);
   assert.match(formatReport(result.report), new RegExp(`${short}: not an inscription id`));
+});
+
+test('the merge page shows why each malformed id was rejected', () => {
+  const leading = `${'a'.repeat(64)}i01`;
+  const over = `${'b'.repeat(64)}i4294967296`;
+  const result = merged(`${leading}\n${over}\nnot-an-id\n${A}\n`, 'name,Hat\nOne,cap\nTwo,brim\nThree,ribbon\nFour,none\n');
+  const lines = result.report.malformedIds.map(malformedLine);
+  const text = lines.join('\n');
+  assert.match(text, /leading zero/);
+  assert.match(text, /not an inscription id/);
+  assert.match(text, /does not fit/);
+  for (const line of lines) assert.ok(formatReport(result.report).includes(line));
+  assert.match(read('kit/merge/merge.js'), /malformedIds\.map\(malformedLine\)/);
+  assert.equal(
+    malformedLine({ source: 'ids', index: 2, value: '', reason: 'no inscription id' }),
+    'ids file, row 2: (empty): no inscription id.',
+  );
 });
 
 test('a traits file with no ids joins by row order and warns', () => {
