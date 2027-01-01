@@ -2,12 +2,30 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+const bytes = (path) => readFileSync(new URL(`../../${path}`, import.meta.url));
+
+function icoPngFrames(blob) {
+  assert.equal(blob.readUInt16LE(0), 0);
+  assert.equal(blob.readUInt16LE(2), 1);
+  const count = blob.readUInt16LE(4);
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const at = 6 + 16 * i;
+    const size = blob.readUInt32LE(at + 8);
+    const start = blob.readUInt32LE(at + 12);
+    frames.push(blob.subarray(start, start + size));
+  }
+  return frames;
+}
+
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
 test('404 uses the site chrome and links home plus the four tools', () => {
   const html = read('404.html');
   assert.match(html, /class="mark" href="\/"/);
-  assert.match(html, /INK<\/b>/);
+  assert.match(html, /assets\/img\/lockup-header\.svg" alt="INK by HLT" width="80" height="34"/);
+  assert.doesNotMatch(html, /favicon\.svg/);
+  assert.match(html, /href="\/favicon-16\.png"/);
   assert.match(html, /by HLT/);
   assert.match(html, /href="\/lookup\/"/);
   assert.match(html, /href="\/estimate\/"/);
@@ -19,6 +37,14 @@ test('404 uses the site chrome and links home plus the four tools', () => {
   assert.doesNotMatch(html, /GitHub Pages|Page not found · GitHub/);
   assert.doesNotMatch(html, /\/lab\/signet\//);
   assert.doesNotMatch(html, /width:\s*600px|width:\s*800px/);
+});
+
+test('favicon ico frames are the supplied png files', () => {
+  const frames = icoPngFrames(bytes('favicon.ico'));
+  assert.deepEqual(frames.map((frame) => Buffer.from(frame)), [
+    bytes('favicon-16.png'),
+    bytes('favicon-32.png'),
+  ]);
 });
 
 test('header and footer padding beat .wrap, and Load more honors hidden', () => {
@@ -47,9 +73,13 @@ test('homepage tile copy and shared cache buster', () => {
   assert.match(home, /<span class="name">Preflight<\/span>/);
   assert.match(home, /href="\/preflight\/"/);
   assert.match(home, /Estimates Tag 17 properties size for a gallery before you inscribe\./);
-  assert.match(home, /ink\.css\?v=polish2/);
+  assert.match(home, /assets\/img\/lockup-header\.svg" alt="INK by HLT"/);
+  assert.match(collection, /assets\/img\/lockup-header\.svg" alt="INK by HLT"/);
+  assert.doesNotMatch(home + collection, /favicon\.svg/);
+  assert.match(home, /href="favicon-16\.png"/);
+  assert.match(home, /ink\.css\?v=e1/);
   assert.match(home, /ink\.js\?v=polish2/);
-  assert.match(collection, /ink\.css\?v=polish2/);
+  assert.match(collection, /ink\.css\?v=e1/);
   assert.match(collection, /ink\.js\?v=polish2/);
   assert.doesNotMatch(home + collection, /\/lab\/signet\//);
   assert.doesNotMatch(collection, /\/preflight\//);
@@ -65,8 +95,11 @@ test('tool pages share the header and do not add a signet lab link', () => {
   for (const path of ['lookup/index.html', 'estimate/index.html', 'plan/index.html', 'kit/index.html']) {
     const html = read(path);
     assert.match(html, /class="mark" href="\/"/, path);
+    assert.match(html, /assets\/img\/lockup-header\.svg" alt="INK by HLT"/, path);
+    assert.doesNotMatch(html, /favicon\.svg/, path);
+    assert.match(html, /href="\/favicon-16\.png"/, path);
     assert.match(html, /<footer class="wrap">/, path);
-    assert.match(html, /ink\.css\?v=polish2/, path);
+    assert.match(html, /ink\.css\?v=e1/, path);
     assert.match(html, /class="page-title"/, path);
     assert.match(html, /class="skip" href="#content"/, path);
     assert.match(html, /id="content"/, path);
@@ -79,6 +112,13 @@ test('tool pages share the header and do not add a signet lab link', () => {
   assert.doesNotMatch(read('estimate/index.html'), /<details class="formula"[^>]*\sopen/);
   assert.match(read('estimate/estimate.css'), /#postage,#rate\{max-width:12rem\}/);
   assert.match(read('plan/plan.css'), /#postage,#rate\{max-width:12rem\}/);
+  for (const path of ['preflight/index.html', 'kit/merge/index.html']) {
+    const html = read(path);
+    assert.match(html, /assets\/img\/lockup-header\.svg" alt="INK by HLT"/, path);
+    assert.doesNotMatch(html, /favicon\.svg/, path);
+    assert.match(html, /href="\/favicon-16\.png"/, path);
+    assert.match(html, /ink\.css\?v=e1/, path);
+  }
   assert.match(read('kit/kit.css'), /#roundOut:empty/);
   assert.match(read('kit/kit.css'), /text-transform:none/);
 });
