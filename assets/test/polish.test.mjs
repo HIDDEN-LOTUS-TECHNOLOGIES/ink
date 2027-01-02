@@ -56,6 +56,26 @@ test('header and footer padding beat .wrap, and Load more honors hidden', () => 
   assert.match(css, /\.page-title,\.hero h1\{[^}]*clamp\(2rem,5vw,3\.5rem\)/);
   assert.match(css, /input::placeholder,textarea::placeholder\{color:#9aa0a6/);
   assert.doesNotMatch(css, /calc\(88vh - 36rem\)/);
+  assert.match(css, /\.dlg td:first-child\{min-width:6rem/);
+  assert.match(css, /\.dlg table\{[^}]*border-spacing:\.75rem 0/);
+});
+
+test('FUN supply wording names the on-chain total and the indexed count', () => {
+  const collections = JSON.parse(read('data/collections.json'));
+  const fun = collections.find((row) => row.slug === 'fun');
+  const items = JSON.parse(read('data/fun.json'));
+  const home = read('assets/ink.js');
+  assert.equal(fun.supply, 101);
+  assert.equal(fun.onchainSupply, 1000);
+  assert.equal(items.length, 101);
+  assert.match(fun.blurb, /1,000 photos on-chain/);
+  assert.match(fun.blurb, /INK indexes the parent plus FUN! #1 through #100/);
+  assert.match(home, /on-chain · INK indexes/);
+  assert.match(home, /c\.onchainSupply/);
+  for (const row of collections) {
+    if (row.slug === 'fun') continue;
+    assert.equal(row.onchainSupply, undefined, row.slug);
+  }
 });
 
 test('homepage tile copy and shared cache buster', () => {
@@ -79,10 +99,10 @@ test('homepage tile copy and shared cache buster', () => {
   assert.match(collection, /assets\/img\/lockup-header\.svg" alt="INK by HLT"/);
   assert.doesNotMatch(home + collection, /favicon\.svg/);
   assert.match(home, /href="favicon-16\.png"/);
-  assert.match(home, /ink\.css\?v=e1/);
-  assert.match(home, /ink\.js\?v=polish2/);
-  assert.match(collection, /ink\.css\?v=e1/);
-  assert.match(collection, /ink\.js\?v=polish2/);
+  assert.match(home, /ink\.css\?v=e2/);
+  assert.match(home, /ink\.js\?v=polish3/);
+  assert.match(collection, /ink\.css\?v=e2/);
+  assert.match(collection, /ink\.js\?v=polish3/);
   assert.doesNotMatch(home + collection, /\/lab\/signet\//);
   assert.doesNotMatch(collection, /\/preflight\//);
   assert.match(home, /class="skip" href="#content"/);
@@ -101,7 +121,7 @@ test('tool pages share the header and do not add a signet lab link', () => {
     assert.doesNotMatch(html, /favicon\.svg/, path);
     assert.match(html, /href="\/favicon-16\.png"/, path);
     assert.match(html, /<footer class="wrap">/, path);
-    assert.match(html, /ink\.css\?v=e1/, path);
+    assert.match(html, /ink\.css\?v=e2/, path);
     assert.match(html, /class="page-title"/, path);
     assert.match(html, /class="skip" href="#content"/, path);
     assert.match(html, /id="content"/, path);
@@ -119,7 +139,7 @@ test('tool pages share the header and do not add a signet lab link', () => {
     assert.match(html, /assets\/img\/lockup-header\.svg" alt="INK by HLT"/, path);
     assert.doesNotMatch(html, /favicon\.svg/, path);
     assert.match(html, /href="\/favicon-16\.png"/, path);
-    assert.match(html, /ink\.css\?v=e1/, path);
+    assert.match(html, /ink\.css\?v=e2/, path);
   }
   assert.match(read('kit/kit.css'), /#roundOut:empty/);
   assert.match(read('kit/kit.css'), /text-transform:none/);

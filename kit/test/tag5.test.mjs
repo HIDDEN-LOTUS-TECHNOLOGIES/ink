@@ -67,9 +67,16 @@ function revealScript(chunks) {
   return concat(parts);
 }
 
-// Fetched once from ordinals.com/r/metadata/ for FUN! #1
+function fixtureHex(name) {
+  return readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8').trim();
+}
+
+// Committed from ordinals.com/r/metadata/ for FUN! #1
 // ab924ff229beca227bf40221faf492a20b5e2ee4f084524c84a5f98b80fe527fi0
-const FUN1_ONCHAIN_HEX = 'a5654d4f44454c665041524b4552644d4f4f44654841505059645349474e6541524945536450524f50644e4f4e456a4241434b47524f554e4465475245454e';
+const FUN1_ONCHAIN_HEX = fixtureHex('fun-1-tag5.hex');
+// Committed from ordinals.com/r/metadata/ for the FUN! parent
+// b1ef66c2d1a047cbaa6260b74daac43813924378fe08ef8545da4cb79e8fcf00i0
+const FUN_PARENT_ONCHAIN_HEX = fixtureHex('fun-parent-tag5.hex');
 
 test('download hex equals show hex for every item in the six data files', () => {
   for (const name of DATA_FILES) {
@@ -114,6 +121,42 @@ test('on-chain map encodes FUN #1 to the real Tag 5 bytes', () => {
   assert.equal(hex, FUN1_ONCHAIN_HEX);
   assert.equal(FUN1_ONCHAIN_HEX.length / 2, 63);
   assert.deepEqual(decodeCbor(hexToBytes(hex)), decodeCbor(hexToBytes(FUN1_ONCHAIN_HEX)));
+});
+
+test('on-chain map encodes the FUN parent to the real Tag 5 bytes', () => {
+  const item = load('fun').find((row) => row.n === 0);
+  assert.equal(item.name, 'FUN! #0 (Parent)');
+  assert.deepEqual(Object.keys(item.t), [
+    'PHOTOGRAPHER',
+    'CAMERA',
+    'FILM',
+    'LENS',
+    'SHUTTER SPEED',
+    'APERTURE',
+    'MODELS',
+    'PHOTOS',
+    'LOCATION',
+    'CREW',
+    'PATRON',
+    'LICENSE',
+  ]);
+  assert.deepEqual(item.t.CREW, {
+    ASSISTANCE: ['ARIAS BURDELLI', 'NAS NIXX'],
+    MAKEUP: [
+      'EDEN SYMONE LATTANZIO',
+      'MIMI MEYER',
+      'SAMANTHA LEPRE',
+      'LISETTE SANTANA',
+      'JESSICA VERGON',
+      'PON',
+      'MAYA NAKARA SRUOCH',
+    ],
+    HAIR: ['JAKI ICHU', 'JOCELYN VEGA', 'JEFFERSON TANGRADI'],
+  });
+  const hex = toHex(encodeKitTag5Choice(item, { shape: 'map' }));
+  assert.equal(hex, FUN_PARENT_ONCHAIN_HEX);
+  assert.equal(FUN_PARENT_ONCHAIN_HEX.length / 2, 418);
+  assert.deepEqual(decodeCbor(hexToBytes(hex)), decodeCbor(hexToBytes(FUN_PARENT_ONCHAIN_HEX)));
 });
 
 test('on-chain map keeps integers, booleans, and null', () => {
