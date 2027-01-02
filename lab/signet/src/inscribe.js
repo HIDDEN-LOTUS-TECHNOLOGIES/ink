@@ -3,12 +3,15 @@ import * as btc from '@scure/btc-signer';
 import { pubECDSA, pubSchnorr, randomPrivateKeyBytes } from '@scure/btc-signer/utils.js';
 import * as ordinals from 'micro-ordinals';
 import { hex, utf8 } from '@scure/base';
-import { assertBody, contentTypeForFile } from './contentType.js';
+import { tag5Chunks } from '../../../kit/cbor.js';
+import { extractTag5Chunks } from '../../../kit/tag5Validator.js';
+import { assertBody, contentTypeForFile, inscribeContentTypeForFile } from './contentType.js';
 
-export { assertBody, contentTypeForFile };
+export { assertBody, contentTypeForFile, inscribeContentTypeForFile };
 
 // Same standardness cap as estimate/size.js. The probe is the reveal this page would sign.
 export const MAX_STANDARD_TX_WEIGHT = 400_000;
+export const SAFE_STANDARD_TX_WEIGHT = 390_000;
 
 export const NETWORK_NAME = 'signet';
 export const NET = btc.TEST_NETWORK;
@@ -97,15 +100,52 @@ function customScripts() {
   return [ordinals.OutOrdinalReveal];
 }
 
-export function buildEnvelope({ body, contentType, revealPriv }) {
+function metadataBytes(metadata) {
+  if (metadata == null || metadata === '') return null;
+  if (metadata instanceof Uint8Array) return metadata.length ? metadata : null;
+  throw new Error('Metadata must be CBOR bytes.');
+}
+
+// micro-ordinals 0.4.0 CBOR-encodes tags.metadata. Passing raw bytes would wrap
+// them as a CBOR byte string. Tag 5 is written as the kit-encoded bytes, split
+// into 520-byte pushes, so the on-chain payload matches the kit encoder.
+function inscriptionTags(contentType, metadata) {
+  const tags = { contentType };
+  const bytes = metadataBytes(metadata);
+  if (!bytes) return tags;
+  tags.unknown = tag5Chunks(bytes).map((chunk) => [Uint8Array.of(5), Uint8Array.from(chunk)]);
+  return tags;
+}
+
+function metadataFromScript(script) {
+  const extracted = extractTag5Chunks(script);
+  return extracted.metadata && extracted.metadata.length ? extracted.metadata : null;
+}
+
+function assertMetadataRoundTrip(leaf, metadata) {
+  const expected = metadataBytes(metadata);
+  const parsed = ordinals.parseInscriptions(btc.Script.decode(leaf.script), true);
+  if (!parsed || !parsed.length) throw new Error('Envelope did not parse.');
+  const got = metadataFromScript(leaf.script);
+  if (!expected) {
+    if (got) throw new Error('Envelope carried Tag 5 metadata that was not requested.');
+    return parsed;
+  }
+  if (!got || !sameBytes(got, expected)) throw new Error('Tag 5 metadata did not round-trip.');
+  return parsed;
+}
+
+export function buildEnvelope({ body, contentType, revealPriv, metadata }) {
   assertBody(body);
   const type = String(contentType || 'application/octet-stream');
   if (type.length > 128) throw new Error('Content type is too long.');
-  const inscription = { tags: { contentType: type }, body };
+  const meta = metadataBytes(metadata);
+  const inscription = { tags: inscriptionTags(type, meta), body };
   const leaf = ordinals.p2tr_ord_reveal(pubSchnorr(revealPriv), [inscription]);
+  assertMetadataRoundTrip(leaf, meta);
   const payment = btc.p2tr(undefined, leaf, NET, true, customScripts());
   assertSignetAddress(payment.address);
-  return { inscription, leaf, payment, contentType: type };
+  return { inscription, leaf, payment, contentType: type, metadata: meta };
 }
 
 function buildRevealTx({ payment, revealPriv, commitTxid, commitVout, commitValue, dest, postage }) {
@@ -123,10 +163,10 @@ function buildRevealTx({ payment, revealPriv, commitTxid, commitVout, commitValu
   return tx;
 }
 
-export function preparePlan({ body, contentType, revealPriv, dest, feeRate }) {
+export function preparePlan({ body, contentType, revealPriv, dest, feeRate, metadata }) {
   const destination = assertSignetAddress(dest);
   const rate = assertFeeRate(feeRate);
-  const env = buildEnvelope({ body, contentType, revealPriv });
+  const env = buildEnvelope({ body, contentType, revealPriv, metadata });
   const probe = buildRevealTx({
     payment: env.payment,
     revealPriv,
@@ -147,14 +187,17 @@ export function preparePlan({ body, contentType, revealPriv, dest, feeRate }) {
     feeRate: rate,
     contentType: env.contentType,
     body,
+    metadata: env.metadata,
     revealPriv,
     payment: env.payment,
     revealScript: env.leaf.script,
     commitAddress: env.payment.address,
     revealVsize: probe.vsize,
+    revealWeight: probe.weight,
     revealFee,
     postage: POSTAGE,
     commitValue,
+    weightWarning: probe.weight > SAFE_STANDARD_TX_WEIGHT,
   };
 }
 
@@ -242,6 +285,13 @@ export function buildReveal({ plan, commitTxid, commitVout = 0, commitValue }) {
   const witness = tx.getInput(0).finalScriptWitness;
   const parsed = ordinals.parseWitness(witness);
   if (!parsed || !parsed.length) throw new Error('Reveal witness has no inscription.');
+  const script = witness[witness.length - 2];
+  const got = metadataFromScript(script);
+  const expected = metadataBytes(plan.metadata);
+  if (expected && (!got || !sameBytes(got, expected))) {
+    throw new Error('Reveal witness Tag 5 metadata did not round-trip.');
+  }
+  if (!expected && got) throw new Error('Reveal witness carried unexpected Tag 5 metadata.');
   return {
     tx,
     hex: hex.encode(raw),
@@ -280,6 +330,7 @@ export function recoveryFile(plan, funding) {
     postage: Number(plan.postage),
     commitValue: Number(plan.commitValue),
   };
+  if (plan.metadata && plan.metadata.length) file.metadataHex = hex.encode(plan.metadata);
   if (funding?.wif && funding?.hex) {
     file.fundingKeyWif = funding.wif;
     file.fundingKeyHex = funding.hex;
@@ -293,12 +344,14 @@ export function planFromRecovery(file) {
   if (reveal.wif !== file.keyWif) throw new Error('Recovery WIF does not match the hex key.');
   const body = hex.decode(file.bodyHex || '');
   assertBody(body);
+  const metadata = file.metadataHex ? hex.decode(String(file.metadataHex).trim()) : undefined;
   const plan = preparePlan({
     body,
     contentType: file.contentType,
     revealPriv: reveal.priv,
     dest: file.destination,
     feeRate: file.feeRate,
+    metadata,
   });
   if (plan.commitAddress !== file.commitAddress) throw new Error('Commit address does not match this key and content.');
   if (hex.encode(plan.revealScript) !== String(file.revealScript || '').toLowerCase()) {
@@ -410,6 +463,13 @@ function psbtResult(tx, plan, inputSum, change, fee, inputs) {
     inputs,
     commitValue: plan.commitValue,
   };
+}
+
+export function signCommitPsbt(psbtBase64, priv) {
+  const tx = btc.Transaction.fromPSBT(base64ToBytes(psbtBase64));
+  const signed = tx.sign(priv);
+  if (!signed) throw new Error('Commit did not sign. The UTXO is not spendable by this signet key.');
+  return bytesToBase64(tx.toPSBT());
 }
 
 export function finalizeCommitPsbt(psbtBase64, plan) {

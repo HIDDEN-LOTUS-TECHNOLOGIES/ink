@@ -30,6 +30,13 @@ export function contentTypeForFile(filename, browserType) {
   return EXT_MIME[ext] || 'application/octet-stream';
 }
 
+// Signet inscribe: a .txt file is the same content type as typed text.
+export function inscribeContentTypeForFile(filename, browserType) {
+  const ext = String(filename || '').split('.').pop().toLowerCase();
+  if (ext === 'txt') return 'text/plain;charset=utf-8';
+  return contentTypeForFile(filename, browserType);
+}
+
 export function assertBody(body) {
   if (!(body instanceof Uint8Array)) throw new Error('Content must be bytes.');
   if (!body.length) throw new Error('Content is empty.');

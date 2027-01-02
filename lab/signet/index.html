@@ -14,17 +14,17 @@
 <main class="wrap lab">
   <p class="banner">Signet test only, coins have no value.</p>
   <h1>Signet inscribe</h1>
-  <p class="lede">A proof that an inscription can be built, signed, and broadcast with no ord node. The browser talks only to the public mempool.space signet API. Fund it with a throwaway key or a signet wallet. No mainnet.</p>
+  <p class="lede">Build a signet inscription with optional Tag 5 CBOR metadata. Review the decoded commit before any wallet prompt. The browser talks only to the public mempool.space signet API. Fund it with a throwaway key or a signet wallet. No mainnet.</p>
 
   <h2>1. Funding</h2>
-  <p>Use a throwaway key kept in this browser, or connect a signet wallet. The reveal is always signed by a one-time key on this page. The wallet only signs the commit, and it does not broadcast.</p>
+  <p>Use a throwaway key kept in this browser, or connect a signet wallet. The reveal is always signed by a one-time key that stays in memory on this page. The wallet only signs the commit, and it does not broadcast.</p>
   <p class="row">
     <button type="button" id="modeKey" aria-pressed="true">Throwaway key</button>
     <button type="button" id="modeWallet" aria-pressed="false">Connect wallet</button>
   </p>
 
   <div id="keyPanel">
-    <p>This address is generated in the browser and kept in localStorage. Send signet coins to it from a faucet, then come back.</p>
+    <p>This signet throwaway key is generated in the browser and kept in localStorage. Send signet coins to it from a faucet, then come back.</p>
     <p class="addr" id="addr"></p>
     <p class="row">
       <a class="btn" data-faucet="https://signetfaucet.com/" href="https://signetfaucet.com/" target="_blank" rel="noopener">Signet faucet</a>
@@ -52,32 +52,57 @@
   <label for="fee">Fee rate, sat/vB</label>
   <input id="fee" type="number" min="0.1" max="1000" step="0.1" value="1">
   <p id="feeNote" class="meta"></p>
+
+  <h2>3. Metadata</h2>
+  <p>Optional on-chain Tag 5 metadata. Paste JSON or CBOR hex, or load a JSON file. The default is whatever you supply. This page does not wrap it in a name or attributes object.</p>
+  <label for="metadata">JSON or CBOR hex</label>
+  <textarea id="metadata" placeholder='{"foo":"bar","baz":[null,true,false,0]}' spellcheck="false"></textarea>
+  <label for="metadataFile">Or load a JSON file</label>
+  <input id="metadataFile" type="file" accept="application/json,.json">
+  <pre id="metadataPreview" hidden></pre>
+  <p id="metadataWarn" class="warn" hidden></p>
+
   <p><button type="button" id="prepare">Prepare inscription</button></p>
 
   <div id="prepareBox" hidden>
-    <h2>3. Recovery file</h2>
-    <p>Download this before the commit is built. It holds the reveal key (WIF and hex), the reveal script, the commit address, and the network. Anyone with the file can move the coins.</p>
+    <h2>4. Recovery file</h2>
+    <p>The reveal private key stays in memory on this page. Download a recovery file if you want a copy. Contains the reveal private key. Anyone with it can spend the commit output.</p>
     <p>Commit address</p>
     <p class="addr" id="commitAddr"></p>
     <p id="need"></p>
+    <p id="weightNote" class="warn" hidden></p>
     <p class="row">
       <button type="button" id="download">Download recovery file</button>
-      <button type="button" id="buildBtn" disabled>Build and sign</button>
+      <button type="button" id="reviewBtn">Review commit</button>
+    </p>
+  </div>
+
+  <div id="reviewBox" hidden>
+    <h2>5. Review commit</h2>
+    <p>Check every input, output, amount, and the fee before signing. The wallet is not asked to sign until you continue.</p>
+    <pre id="reviewCommit"></pre>
+    <pre id="reviewPlan"></pre>
+    <p id="reviewMismatch" class="warn" hidden></p>
+    <p class="row">
+      <button type="button" id="continueBtn">Continue to wallet</button>
     </p>
   </div>
 
   <div id="buildBox" hidden>
-    <h2>4. Signed transactions</h2>
+    <h2>6. Signed transactions</h2>
+    <p>Amount, script, and fee were checked again after signing. Broadcast stays off until you have reviewed the signed commit and reveal.</p>
+    <pre id="signedCommit"></pre>
+    <pre id="signedReveal"></pre>
     <pre id="feeLine"></pre>
     <label for="commitHex">Commit hex</label>
     <textarea id="commitHex" readonly></textarea>
     <label for="revealHex">Reveal hex</label>
     <textarea id="revealHex" readonly></textarea>
-    <p><button type="button" id="broadcast">Broadcast commit, then reveal</button></p>
+    <p><button type="button" id="broadcast" disabled>Broadcast commit, then reveal</button></p>
   </div>
 
   <div id="broadcastBox" hidden>
-    <h2>5. Broadcast</h2>
+    <h2>7. Broadcast</h2>
     <p>Commit</p>
     <p><a id="commitLink" target="_blank" rel="noopener"></a></p>
     <p>Reveal</p>

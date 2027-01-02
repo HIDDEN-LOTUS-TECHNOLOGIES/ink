@@ -303,6 +303,7 @@ var require_base64_js = __commonJS({
 // node_modules/ieee754/index.js
 var require_ieee754 = __commonJS({
   "node_modules/ieee754/index.js"(exports) {
+    /*! ieee754. BSD-3-Clause License. Feross Aboukhadijeh <https://feross.org/opensource> */
     exports.read = function(buffer, offset, isLE, mLen, nBytes) {
       var e, m;
       var eLen = nBytes * 8 - mLen - 1;
@@ -387,6 +388,12 @@ var require_ieee754 = __commonJS({
 var require_buffer = __commonJS({
   "node_modules/buffer/index.js"(exports) {
     "use strict";
+    /*!
+     * The buffer module from node.js, for the browser.
+     *
+     * @author   Feross Aboukhadijeh <https://feross.org>
+     * @license  MIT
+     */
     var base64 = require_base64_js();
     var ieee754 = require_ieee754();
     var customInspectSymbol = typeof Symbol === "function" && typeof Symbol["for"] === "function" ? Symbol["for"]("nodejs.util.inspect.custom") : null;
@@ -642,7 +649,7 @@ var require_buffer = __commonJS({
           return false;
       }
     };
-    Buffer3.concat = function concat(list, length2) {
+    Buffer3.concat = function concat2(list, length2) {
       if (!Array.isArray(list)) {
         throw new TypeError('"list" argument must be an Array of Buffers');
       }
@@ -2019,6 +2026,7 @@ var require_crypto = __commonJS({
 var require_utils = __commonJS({
   "node_modules/jsontokens/node_modules/@noble/hashes/utils.js"(exports) {
     "use strict";
+    /*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) */
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.wrapXOFConstructorWithOpts = exports.wrapConstructorWithOpts = exports.wrapConstructor = exports.Hash = exports.nextTick = exports.swap32IfBE = exports.byteSwapIfBE = exports.swap8IfBE = exports.isLE = void 0;
     exports.isBytes = isBytes8;
@@ -2036,13 +2044,13 @@ var require_utils = __commonJS({
     exports.byteSwap = byteSwap;
     exports.byteSwap32 = byteSwap32;
     exports.bytesToHex = bytesToHex3;
-    exports.hexToBytes = hexToBytes3;
+    exports.hexToBytes = hexToBytes5;
     exports.asyncLoop = asyncLoop;
     exports.utf8ToBytes = utf8ToBytes;
     exports.bytesToUtf8 = bytesToUtf8;
     exports.toBytes = toBytes;
     exports.kdfInputToBytes = kdfInputToBytes;
-    exports.concatBytes = concatBytes5;
+    exports.concatBytes = concatBytes7;
     exports.checkOpts = checkOpts;
     exports.createHasher = createHasher2;
     exports.createOptHasher = createOptHasher;
@@ -2139,7 +2147,7 @@ var require_utils = __commonJS({
         return ch2 - (asciis2.a - 10);
       return;
     }
-    function hexToBytes3(hex4) {
+    function hexToBytes5(hex4) {
       if (typeof hex4 !== "string")
         throw new Error("hex string expected, got " + typeof hex4);
       if (hasHexBuiltin5)
@@ -2194,7 +2202,7 @@ var require_utils = __commonJS({
       abytes6(data);
       return data;
     }
-    function concatBytes5(...arrays) {
+    function concatBytes7(...arrays) {
       let sum = 0;
       for (let i = 0; i < arrays.length; i++) {
         const a = arrays[i];
@@ -3103,6 +3111,7 @@ var require_crypto2 = __commonJS({
 var require_lib = __commonJS({
   "node_modules/@noble/secp256k1/lib/index.js"(exports) {
     "use strict";
+    /*! noble-secp256k1 - MIT License (c) 2019 Paul Miller (paulmillr.com) */
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.utils = exports.schnorr = exports.verify = exports.signSync = exports.sign = exports.getSharedSecret = exports.recoverPublicKey = exports.getPublicKey = exports.hexToBytes = exports.bytesToHex = exports.Signature = exports.Point = exports.CURVE = void 0;
     var nodeCrypto = require_crypto2();
@@ -3468,7 +3477,7 @@ var require_lib = __commonJS({
         return Q;
       }
       toRawBytes(isCompressed = false) {
-        return hexToBytes3(this.toHex(isCompressed));
+        return hexToBytes5(this.toHex(isCompressed));
       }
       toHex(isCompressed = false) {
         const x = numTo32bStr(this.x);
@@ -3575,7 +3584,7 @@ var require_lib = __commonJS({
         const arr = isBytes8(hex4);
         if (typeof hex4 !== "string" && !arr)
           throw new TypeError(`Signature.fromDER: Expected string or Uint8Array`);
-        const { r, s } = parseDERSignature(arr ? hex4 : hexToBytes3(hex4));
+        const { r, s } = parseDERSignature(arr ? hex4 : hexToBytes5(hex4));
         return new _Signature(r, s);
       }
       static fromHex(hex4) {
@@ -3596,7 +3605,7 @@ var require_lib = __commonJS({
         return this.hasHighS() ? new _Signature(this.r, mod2(-this.s, CURVE.n)) : this;
       }
       toDERRawBytes() {
-        return hexToBytes3(this.toDERHex());
+        return hexToBytes5(this.toDERHex());
       }
       toDERHex() {
         const sHex = sliceDER(numberToHexUnpadded2(this.s));
@@ -3615,7 +3624,7 @@ var require_lib = __commonJS({
         return this.toDERHex();
       }
       toCompactRawBytes() {
-        return hexToBytes3(this.toCompactHex());
+        return hexToBytes5(this.toCompactHex());
       }
       toCompactHex() {
         return numTo32bStr(this.r) + numTo32bStr(this.s);
@@ -3629,7 +3638,7 @@ var require_lib = __commonJS({
       if (!isBytes8(item))
         throw new Error("Uint8Array expected");
     }
-    function concatBytes5(...arrays) {
+    function concatBytes7(...arrays) {
       arrays.every(abytes6);
       if (arrays.length === 1)
         return arrays[0];
@@ -3662,7 +3671,7 @@ var require_lib = __commonJS({
         return ch2 - (asciis2.a - 10);
       return;
     }
-    function hexToBytes3(hex4) {
+    function hexToBytes5(hex4) {
       if (typeof hex4 !== "string")
         throw new Error("hex string expected, got " + typeof hex4);
       const hl = hex4.length;
@@ -3681,7 +3690,7 @@ var require_lib = __commonJS({
       }
       return array3;
     }
-    exports.hexToBytes = hexToBytes3;
+    exports.hexToBytes = hexToBytes5;
     var POW_2_256 = BigInt("0x10000000000000000000000000000000000000000000000000000000000000000");
     function numTo32bStr(num2) {
       if (typeof num2 !== "bigint")
@@ -3691,7 +3700,7 @@ var require_lib = __commonJS({
       return num2.toString(16).padStart(64, "0");
     }
     function numTo32b(num2) {
-      const b = hexToBytes3(numTo32bStr(num2));
+      const b = hexToBytes5(numTo32bStr(num2));
       if (b.length !== 32)
         throw new Error("Error: expected 32 bytes");
       return b;
@@ -3710,7 +3719,7 @@ var require_lib = __commonJS({
       return hexToNumber2(bytesToHex3(bytes));
     }
     function ensureBytes(hex4) {
-      return isBytes8(hex4) ? Uint8Array.from(hex4) : hexToBytes3(hex4);
+      return isBytes8(hex4) ? Uint8Array.from(hex4) : hexToBytes5(hex4);
     }
     function normalizeScalar(num2) {
       if (typeof num2 === "number" && Number.isSafeInteger(num2) && num2 > 0)
@@ -3863,7 +3872,7 @@ var require_lib = __commonJS({
           out.push(sl);
           len += this.v.length;
         }
-        return concatBytes5(...out);
+        return concatBytes7(...out);
       }
       generateSync() {
         this.checkSync();
@@ -3876,7 +3885,7 @@ var require_lib = __commonJS({
           out.push(sl);
           len += this.v.length;
         }
-        return concatBytes5(...out);
+        return concatBytes7(...out);
       }
     };
     function isWithinCurveOrder(num2) {
@@ -4002,7 +4011,7 @@ var require_lib = __commonJS({
           throw new Error(`sign: Expected ${fieldLen} bytes of extra data`);
         seedArgs.push(e);
       }
-      const seed = concatBytes5(...seedArgs);
+      const seed = concatBytes7(...seedArgs);
       const m = bits2int(h1);
       return { seed, m, d };
     }
@@ -4088,7 +4097,7 @@ var require_lib = __commonJS({
         return numTo32bStr(this.r) + numTo32bStr(this.s);
       }
       toRawBytes() {
-        return hexToBytes3(this.toHex());
+        return hexToBytes5(this.toHex());
       }
     };
     function schnorrGetPublicKey2(privateKey) {
@@ -4214,8 +4223,8 @@ var require_lib = __commonJS({
     var TAGGED_HASH_PREFIXES2 = {};
     exports.utils = {
       bytesToHex: bytesToHex3,
-      hexToBytes: hexToBytes3,
-      concatBytes: concatBytes5,
+      hexToBytes: hexToBytes5,
+      concatBytes: concatBytes7,
       mod: mod2,
       invert: invert2,
       isValidPrivateKey(privateKey) {
@@ -4256,7 +4265,7 @@ var require_lib = __commonJS({
       },
       sha256: async (...messages) => {
         if (crypto2.web) {
-          const buffer = await crypto2.web.subtle.digest("SHA-256", concatBytes5(...messages));
+          const buffer = await crypto2.web.subtle.digest("SHA-256", concatBytes7(...messages));
           return new Uint8Array(buffer);
         } else if (crypto2.node) {
           const { createHash: createHash2 } = crypto2.node;
@@ -4270,7 +4279,7 @@ var require_lib = __commonJS({
       hmacSha256: async (key, ...messages) => {
         if (crypto2.web) {
           const ckey = await crypto2.web.subtle.importKey("raw", key, { name: "HMAC", hash: { name: "SHA-256" } }, false, ["sign"]);
-          const message = concatBytes5(...messages);
+          const message = concatBytes7(...messages);
           const buffer = await crypto2.web.subtle.sign("HMAC", ckey, message);
           return new Uint8Array(buffer);
         } else if (crypto2.node) {
@@ -4288,7 +4297,7 @@ var require_lib = __commonJS({
         let tagP = TAGGED_HASH_PREFIXES2[tag2];
         if (tagP === void 0) {
           const tagH = await exports.utils.sha256(Uint8Array.from(tag2, (c) => c.charCodeAt(0)));
-          tagP = concatBytes5(tagH, tagH);
+          tagP = concatBytes7(tagH, tagH);
           TAGGED_HASH_PREFIXES2[tag2] = tagP;
         }
         return exports.utils.sha256(tagP, ...messages);
@@ -4299,7 +4308,7 @@ var require_lib = __commonJS({
         let tagP = TAGGED_HASH_PREFIXES2[tag2];
         if (tagP === void 0) {
           const tagH = _sha256Sync(Uint8Array.from(tag2, (c) => c.charCodeAt(0)));
-          tagP = concatBytes5(tagH, tagH);
+          tagP = concatBytes7(tagH, tagH);
           TAGGED_HASH_PREFIXES2[tag2] = tagP;
         }
         return _sha256Sync(tagP, ...messages);
@@ -4904,6 +4913,7 @@ var require_lib2 = __commonJS({
 });
 
 // node_modules/@scure/base/index.js
+/*! scure-base - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 var freeze = (fn) => Object.freeze(fn());
 function isBytes(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a && a.BYTES_PER_ELEMENT === 1;
@@ -5631,6 +5641,7 @@ var sha256 = /* @__PURE__ */ createHasher(
 );
 
 // node_modules/@noble/curves/utils.js
+/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 var abytes3 = (value, length2, title) => abytes2(value, length2, title);
 var anumber3 = anumber2;
 var bytesToHex2 = bytesToHex;
@@ -5794,6 +5805,7 @@ function validateObject(object2, fields = {}, optFields = {}) {
 }
 
 // node_modules/@noble/curves/abstract/modular.js
+/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 var _0n2 = /* @__PURE__ */ BigInt(0);
 var _1n2 = /* @__PURE__ */ BigInt(1);
 var _2n = /* @__PURE__ */ BigInt(2);
@@ -6208,6 +6220,7 @@ function mapHashToField(key, fieldOrder, isLE = false) {
 }
 
 // node_modules/@noble/curves/abstract/curve.js
+/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 var _0n3 = /* @__PURE__ */ BigInt(0);
 var _1n3 = /* @__PURE__ */ BigInt(1);
 function negateCt(condition, item) {
@@ -6518,6 +6531,7 @@ var hmac = /* @__PURE__ */ (() => {
 })();
 
 // node_modules/@noble/curves/abstract/weierstrass.js
+/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 var divNearest = (num2, den) => (num2 + (num2 >= 0 ? den : -den) / _2n2) / den;
 function _splitEndoScalar(k, basis, n) {
   aInRange("scalar", k, _0n4, n);
@@ -6718,11 +6732,11 @@ function weierstrass(params, extraOpts = {}) {
     abytes3(bytes, void 0, "Point");
     const { publicKey: comp, publicKeyUncompressed: uncomp } = lengths;
     const length2 = bytes.length;
-    const head = bytes[0];
+    const head2 = bytes[0];
     const tail = bytes.subarray(1);
-    if (allowInfinityPoint && length2 === 1 && head === 0)
+    if (allowInfinityPoint && length2 === 1 && head2 === 0)
       return { x: Fp.ZERO, y: Fp.ZERO };
-    if (length2 === comp && (head === 2 || head === 3)) {
+    if (length2 === comp && (head2 === 2 || head2 === 3)) {
       const x = Fp.fromBytes(tail);
       if (!Fp.isValid(x))
         throw new Error("bad point: is not on curve, wrong x");
@@ -6736,11 +6750,11 @@ function weierstrass(params, extraOpts = {}) {
       }
       assertCompressionIsSupported();
       const evenY = Fp.isOdd(y);
-      const evenH = (head & 1) === 1;
+      const evenH = (head2 & 1) === 1;
       if (evenH !== evenY)
         y = Fp.neg(y);
       return { x, y };
-    } else if (length2 === uncomp && head === 4) {
+    } else if (length2 === uncomp && head2 === 4) {
       const L = Fp.BYTES;
       const x = Fp.fromBytes(tail.subarray(0, L));
       const y = Fp.fromBytes(tail.subarray(L, L * 2));
@@ -7426,6 +7440,7 @@ function ecdsa(Point2, hash, ecdsaOpts = {}) {
 }
 
 // node_modules/@noble/curves/secp256k1.js
+/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 var secp256k1_CURVE = {
   p: BigInt("0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f"),
   n: BigInt("0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141"),
@@ -7703,6 +7718,7 @@ var _RIPEMD160 = class extends HashMD {
 var ripemd160 = /* @__PURE__ */ createHasher(() => new _RIPEMD160());
 
 // node_modules/micro-packed/node_modules/@scure/base/index.js
+/*! scure-base - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 function isBytes4(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a && a.BYTES_PER_ELEMENT === 1;
 }
@@ -9546,6 +9562,7 @@ function reverseObject(obj) {
 }
 
 // node_modules/@scure/btc-signer/node_modules/@scure/base/index.js
+/*! scure-base - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 function isBytes7(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a && a.BYTES_PER_ELEMENT === 1;
 }
@@ -12350,7 +12367,7 @@ var Transaction = class _Transaction {
     }
     if (!input.partialSig || !input.partialSig.length)
       throw new Error("Not enough partial sign");
-    let inputScript = EMPTY;
+    let inputScript2 = EMPTY;
     let witness = [];
     if (inputType.last.type === "ms") {
       const m = inputType.last.m;
@@ -12366,20 +12383,20 @@ var Transaction = class _Transaction {
       if (signatures.length !== m) {
         throw new Error(`Multisig: wrong signatures count, m=${m} n=${pubkeys.length} signatures=${signatures.length}`);
       }
-      inputScript = Script.encode([0, ...signatures]);
+      inputScript2 = Script.encode([0, ...signatures]);
     } else if (inputType.last.type === "pk") {
-      inputScript = Script.encode([input.partialSig[0][1]]);
+      inputScript2 = Script.encode([input.partialSig[0][1]]);
     } else if (inputType.last.type === "pkh") {
-      inputScript = Script.encode([input.partialSig[0][1], input.partialSig[0][0]]);
+      inputScript2 = Script.encode([input.partialSig[0][1], input.partialSig[0][0]]);
     } else if (inputType.last.type === "wpkh") {
-      inputScript = EMPTY;
+      inputScript2 = EMPTY;
       witness = [input.partialSig[0][1], input.partialSig[0][0]];
     } else if (inputType.last.type === "unknown" && !this.opts.allowUnknownInputs)
       throw new Error("Unknown inputs not allowed");
     let finalScriptSig, finalScriptWitness;
     if (inputType.type.includes("wsh-")) {
-      if (inputScript.length && inputType.lastScript.length) {
-        witness = Script.decode(inputScript).map((i) => {
+      if (inputScript2.length && inputType.lastScript.length) {
+        witness = Script.decode(inputScript2).map((i) => {
           if (i === 0)
             return EMPTY;
           if (isBytes6(i))
@@ -12394,10 +12411,10 @@ var Transaction = class _Transaction {
     if (inputType.type.startsWith("sh-wsh-")) {
       finalScriptSig = Script.encode([Script.encode([0, sha2562(inputType.lastScript)])]);
     } else if (inputType.type.startsWith("sh-")) {
-      finalScriptSig = Script.encode([...Script.decode(inputScript), inputType.lastScript]);
+      finalScriptSig = Script.encode([...Script.decode(inputScript2), inputType.lastScript]);
     } else if (inputType.type.startsWith("wsh-")) {
     } else if (inputType.txType !== "segwit")
-      finalScriptSig = inputScript;
+      finalScriptSig = inputScript2;
     if (!finalScriptSig && !finalScriptWitness)
       throw new Error("Unknown error finalizing input");
     if (finalScriptSig)
@@ -12993,6 +13010,716 @@ function p2tr_ord_reveal(pubkey, inscriptions) {
   };
 }
 
+// ../../kit/cbor.js
+var textEncoder = new TextEncoder();
+function concat(parts) {
+  const len = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(len);
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
+function head(major, n) {
+  if (n < 24) return Uint8Array.of(major << 5 | n);
+  if (n < 256) return Uint8Array.of(major << 5 | 24, n);
+  if (n < 65536) return Uint8Array.of(major << 5 | 25, n >> 8, n & 255);
+  if (n < 4294967296) {
+    const b2 = new Uint8Array(5);
+    b2[0] = major << 5 | 26;
+    new DataView(b2.buffer).setUint32(1, n);
+    return b2;
+  }
+  const b = new Uint8Array(9);
+  b[0] = major << 5 | 27;
+  const hi = Math.floor(n / 4294967296);
+  const lo = n >>> 0;
+  const view2 = new DataView(b.buffer);
+  view2.setUint32(1, hi);
+  view2.setUint32(5, lo);
+  return b;
+}
+function encodeCbor(value) {
+  if (value === null || value === void 0) return Uint8Array.of(246);
+  if (value === false) return Uint8Array.of(244);
+  if (value === true) return Uint8Array.of(245);
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new Error("CBOR encoding failed: non-finite number");
+    if (Number.isInteger(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER) {
+      if (value >= 0) return head(0, value);
+      return head(1, -1 - value);
+    }
+    const b = new Uint8Array(9);
+    b[0] = 251;
+    new DataView(b.buffer).setFloat64(1, value);
+    return b;
+  }
+  if (typeof value === "string") return concat([head(3, textEncoder.encode(value).length), textEncoder.encode(value)]);
+  if (value instanceof Uint8Array) return concat([head(2, value.length), value]);
+  if (Array.isArray(value)) return concat([head(4, value.length), ...value.map(encodeCbor)]);
+  if (typeof value === "object") {
+    const keys = Object.keys(value).filter((k) => value[k] !== void 0);
+    return concat([head(5, keys.length), ...keys.flatMap((k) => [encodeCbor(k), encodeCbor(value[k])])]);
+  }
+  throw new Error(`CBOR encoding failed: unsupported value ${typeof value}`);
+}
+function toHex(bytes) {
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+var CHUNK = 520;
+function dataPushHeader(length2) {
+  if (length2 < 76) return 1;
+  if (length2 <= 255) return 2;
+  return 3;
+}
+function chunkedTagScriptBytes(byteLength) {
+  if (!Number.isFinite(byteLength) || byteLength <= 0) return 0;
+  const length2 = Math.floor(byteLength);
+  let script = 0;
+  let left = length2;
+  while (left > 0) {
+    const n = Math.min(CHUNK, left);
+    script += 2 + dataPushHeader(n) + n;
+    left -= n;
+  }
+  return script;
+}
+function estimateAddedVbytes(byteLength) {
+  return Math.ceil(chunkedTagScriptBytes(byteLength) / 4);
+}
+function tag5Chunks(bytes) {
+  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const chunks = [];
+  for (let i = 0; i < src.length; i += CHUNK) chunks.push(src.subarray(i, i + CHUNK));
+  return chunks;
+}
+function tag5Plan(bytes) {
+  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  return {
+    bytes: src,
+    chunks: tag5Chunks(src),
+    byteLength: src.length,
+    scriptBytes: chunkedTagScriptBytes(src.length),
+    addedVbytes: estimateAddedVbytes(src.length)
+  };
+}
+
+// ../../lookup/cbor.js
+function concatBytes5(parts) {
+  const len = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(len);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+function assignKey(obj, key, value) {
+  if (key === "__proto__" || key === "constructor" || key === "prototype") {
+    Object.defineProperty(obj, key, { value, enumerable: true, configurable: true, writable: true });
+    return;
+  }
+  obj[key] = value;
+}
+function keyToString(key) {
+  if (typeof key === "string") return key;
+  if (typeof key === "number" || typeof key === "boolean" || key == null) return String(key);
+  if (key instanceof Uint8Array) return [...key].map((b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    return JSON.stringify(key);
+  } catch {
+    return "key";
+  }
+}
+function float16(half) {
+  const sign = half & 32768 ? -1 : 1;
+  const exp = half >> 10 & 31;
+  const frac = half & 1023;
+  if (exp === 0) return sign * (frac / 1024) * 2 ** -14;
+  if (exp === 31) return frac ? Number.NaN : sign * Number.POSITIVE_INFINITY;
+  return sign * (1 + frac / 1024) * 2 ** (exp - 15);
+}
+function decodeCbor(bytes) {
+  const view2 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let o = 0;
+  function need(n) {
+    if (o + n > view2.length) throw new Error("CBOR decode ran past the end");
+  }
+  function u8() {
+    need(1);
+    return view2[o++];
+  }
+  function readLen(ai) {
+    if (ai < 24) return ai;
+    if (ai === 24) return u8();
+    if (ai === 25) {
+      need(2);
+      const n = view2[o] << 8 | view2[o + 1];
+      o += 2;
+      return n;
+    }
+    if (ai === 26) {
+      need(4);
+      const n = view2[o] * 16777216 + (view2[o + 1] << 16) + (view2[o + 2] << 8) + view2[o + 3];
+      o += 4;
+      return n >>> 0;
+    }
+    if (ai === 27) {
+      need(8);
+      let n = 0n;
+      for (let i = 0; i < 8; i++) n = (n << 8n) + BigInt(view2[o++]);
+      if (n > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("CBOR integer is too large");
+      return Number(n);
+    }
+    throw new Error("CBOR additional info is reserved");
+  }
+  function readBytes2(n) {
+    need(n);
+    const out = view2.slice(o, o + n);
+    o += n;
+    return out;
+  }
+  function atBreak() {
+    if (o >= view2.length) throw new Error("CBOR decode ran past the end");
+    if (view2[o] !== 255) return false;
+    o += 1;
+    return true;
+  }
+  function readIndefinite(major) {
+    if (major === 2 || major === 3) {
+      const parts = [];
+      while (!atBreak()) {
+        const chunk = readValue();
+        if (major === 2 && !(chunk instanceof Uint8Array)) throw new Error("CBOR byte string chunk is not bytes");
+        if (major === 3 && typeof chunk !== "string") throw new Error("CBOR text chunk is not text");
+        parts.push(chunk);
+      }
+      return major === 2 ? concatBytes5(parts) : parts.join("");
+    }
+    if (major === 4) {
+      const arr = [];
+      while (!atBreak()) arr.push(readValue());
+      return arr;
+    }
+    if (major === 5) {
+      const obj = {};
+      while (!atBreak()) {
+        const key = keyToString(readValue());
+        assignKey(obj, key, readValue());
+      }
+      return obj;
+    }
+    throw new Error("CBOR indefinite length is not allowed here");
+  }
+  function readValue() {
+    const b = u8();
+    if (b === 255) throw new Error("CBOR unexpected break");
+    const major = b >> 5;
+    const ai = b & 31;
+    if (ai === 31) return readIndefinite(major);
+    if (major === 0) return readLen(ai);
+    if (major === 1) {
+      const n = -1 - readLen(ai);
+      if (!Number.isSafeInteger(n)) throw new Error("CBOR integer is too large");
+      return n;
+    }
+    if (major === 2) return readBytes2(readLen(ai));
+    if (major === 3) return new TextDecoder().decode(readBytes2(readLen(ai)));
+    if (major === 4) {
+      const n = readLen(ai);
+      const arr = [];
+      for (let i = 0; i < n; i++) arr.push(readValue());
+      return arr;
+    }
+    if (major === 5) {
+      const n = readLen(ai);
+      const obj = {};
+      for (let i = 0; i < n; i++) {
+        const key = keyToString(readValue());
+        assignKey(obj, key, readValue());
+      }
+      return obj;
+    }
+    if (major === 6) {
+      readLen(ai);
+      return readValue();
+    }
+    if (major === 7) {
+      if (ai === 20) return false;
+      if (ai === 21) return true;
+      if (ai === 22 || ai === 23) return null;
+      if (ai === 25) {
+        need(2);
+        const half = view2[o] << 8 | view2[o + 1];
+        o += 2;
+        return float16(half);
+      }
+      if (ai === 26) {
+        const raw = readBytes2(4);
+        return new DataView(raw.buffer, raw.byteOffset, 4).getFloat32(0);
+      }
+      if (ai === 27) {
+        const raw = readBytes2(8);
+        return new DataView(raw.buffer, raw.byteOffset, 8).getFloat64(0);
+      }
+    }
+    throw new Error(`CBOR decode failed at major ${major}`);
+  }
+  const value = readValue();
+  if (o !== view2.length) throw new Error("CBOR decode did not consume the buffer");
+  return value;
+}
+
+// ../../kit/tag5Validator.js
+var CHUNK2 = 520;
+var ORD = [111, 114, 100];
+function hexToBytes3(hex4) {
+  const clean2 = String(hex4 ?? "").trim().replace(/^0x/i, "").replace(/\s+/g, "");
+  if (!clean2) throw new Error("Paste Tag 5 hex or a reveal script hex.");
+  if (!/^[0-9a-fA-F]+$/.test(clean2) || clean2.length % 2) {
+    throw new Error("Input is not even-length hexadecimal.");
+  }
+  const bytes = new Uint8Array(clean2.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = Number.parseInt(clean2.slice(i * 2, i * 2 + 2), 16);
+  return bytes;
+}
+function toUpperHex(bytes) {
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+function concatBytes6(parts) {
+  const len = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(len);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+function assignKey2(obj, key, value) {
+  if (key === "__proto__" || key === "constructor" || key === "prototype") {
+    Object.defineProperty(obj, key, { value, enumerable: true, configurable: true, writable: true });
+    return;
+  }
+  obj[key] = value;
+}
+function keyId(key) {
+  if (typeof key === "string") return `s:${key}`;
+  if (typeof key === "number" || typeof key === "bigint" || typeof key === "boolean" || key == null) {
+    return `p:${String(key)}`;
+  }
+  if (key instanceof Uint8Array) return `b:${toUpperHex(key)}`;
+  try {
+    return `j:${JSON.stringify(key)}`;
+  } catch {
+    return "j:key";
+  }
+}
+function keyToString2(key) {
+  if (typeof key === "string") return key;
+  if (typeof key === "number" || typeof key === "bigint" || typeof key === "boolean" || key == null) return String(key);
+  if (key instanceof Uint8Array) return toUpperHex(key);
+  try {
+    return JSON.stringify(key);
+  } catch {
+    return "key";
+  }
+}
+function readPush(script, offset) {
+  if (offset >= script.length) return { error: "Script ended while reading a push.", offset };
+  const op = script[offset];
+  if (op === 0) return { kind: "push", bytes: new Uint8Array(), next: offset + 1, empty: true };
+  if (op >= 1 && op <= 75) {
+    const start = offset + 1;
+    const end = start + op;
+    if (end > script.length) return { error: "Script push ran past the end.", offset };
+    return { kind: "push", bytes: script.subarray(start, end), next: end, empty: false };
+  }
+  if (op === 76) {
+    if (offset + 2 > script.length) return { error: "OP_PUSHDATA1 ran past the end.", offset };
+    const n = script[offset + 1];
+    const start = offset + 2;
+    const end = start + n;
+    if (end > script.length) return { error: "OP_PUSHDATA1 payload ran past the end.", offset };
+    return { kind: "push", bytes: script.subarray(start, end), next: end, empty: n === 0 };
+  }
+  if (op === 77) {
+    if (offset + 3 > script.length) return { error: "OP_PUSHDATA2 ran past the end.", offset };
+    const n = script[offset + 1] | script[offset + 2] << 8;
+    const start = offset + 3;
+    const end = start + n;
+    if (end > script.length) return { error: "OP_PUSHDATA2 payload ran past the end.", offset };
+    return { kind: "push", bytes: script.subarray(start, end), next: end, empty: n === 0 };
+  }
+  if (op === 78) {
+    if (offset + 5 > script.length) return { error: "OP_PUSHDATA4 ran past the end.", offset };
+    const n = script[offset + 1] | script[offset + 2] << 8 | script[offset + 3] << 16 | script[offset + 4] << 24;
+    const start = offset + 5;
+    const end = start + (n >>> 0);
+    if (end > script.length) return { error: "OP_PUSHDATA4 payload ran past the end.", offset };
+    return { kind: "push", bytes: script.subarray(start, end), next: end, empty: n === 0 };
+  }
+  if (op >= 81 && op <= 96) {
+    return { kind: "small", value: op - 80, next: offset + 1 };
+  }
+  return { kind: "op", opcode: op, next: offset + 1 };
+}
+function isOrdPush(push) {
+  return push?.kind === "push" && push.bytes.length === 3 && push.bytes[0] === ORD[0] && push.bytes[1] === ORD[1] && push.bytes[2] === ORD[2];
+}
+function tagNumber(item) {
+  if (item?.kind === "small") return item.value;
+  if (item?.kind === "push" && item.bytes.length === 1) return item.bytes[0];
+  if (item?.kind === "push" && item.bytes.length === 0) return 0;
+  return null;
+}
+function findOrdEnvelope(script) {
+  for (let i = 0; i + 2 < script.length; i++) {
+    if (script[i] !== 0 || script[i + 1] !== 99) continue;
+    const ord = readPush(script, i + 2);
+    if (ord.error || !isOrdPush(ord)) continue;
+    return { start: i, payloadAt: ord.next };
+  }
+  return null;
+}
+function extractTag5Chunks(script) {
+  const envelope = findOrdEnvelope(script);
+  if (!envelope) {
+    return { found: false, chunks: [], errors: ['No OP_FALSE OP_IF "ord" envelope found.'] };
+  }
+  const chunks = [];
+  const errors = [];
+  let o = envelope.payloadAt;
+  while (o < script.length) {
+    if (script[o] === 104) break;
+    const tagItem = readPush(script, o);
+    if (tagItem.error) {
+      errors.push(tagItem.error);
+      break;
+    }
+    if (tagItem.kind === "op" && tagItem.opcode === 104) break;
+    if (tagItem.kind === "push" && tagItem.empty) {
+      o = tagItem.next;
+      while (o < script.length && script[o] !== 104) {
+        const body = readPush(script, o);
+        if (body.error) {
+          errors.push(body.error);
+          break;
+        }
+        o = body.next;
+      }
+      break;
+    }
+    const tag2 = tagNumber(tagItem);
+    o = tagItem.next;
+    const value = readPush(script, o);
+    if (value.error) {
+      errors.push(value.error);
+      break;
+    }
+    if (value.kind !== "push") {
+      errors.push("Tag value is not a data push.");
+      break;
+    }
+    o = value.next;
+    if (tag2 === 5) {
+      if (value.bytes.length > CHUNK2) {
+        errors.push(`Tag 5 chunk is ${value.bytes.length} bytes; each chunk must be at most 520 bytes.`);
+      }
+      chunks.push(value.bytes);
+    }
+  }
+  return { found: true, chunks, errors, metadata: concatBytes6(chunks) };
+}
+function scanCbor(bytes) {
+  const view2 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let o = 0;
+  const warnings = [];
+  const seenWarn = /* @__PURE__ */ new Set();
+  function warn(kind, message) {
+    const key = `${kind}:${message}`;
+    if (seenWarn.has(key)) return;
+    seenWarn.add(key);
+    warnings.push({ kind, message });
+  }
+  function fail(message, offset = o) {
+    const err = new Error(message);
+    err.offset = offset;
+    throw err;
+  }
+  function need(n) {
+    if (o + n > view2.length) fail("CBOR decode ran past the end", o);
+  }
+  function u8() {
+    need(1);
+    return view2[o++];
+  }
+  function readLen(ai, start) {
+    if (ai < 24) return ai;
+    if (ai === 24) return u8();
+    if (ai === 25) {
+      need(2);
+      const n = view2[o] << 8 | view2[o + 1];
+      o += 2;
+      return n;
+    }
+    if (ai === 26) {
+      need(4);
+      const n = view2[o] * 16777216 + (view2[o + 1] << 16) + (view2[o + 2] << 8) + view2[o + 3] >>> 0;
+      o += 4;
+      return n;
+    }
+    if (ai === 27) {
+      need(8);
+      let n = 0n;
+      for (let i = 0; i < 8; i++) n = (n << 8n) + BigInt(view2[o++]);
+      return n;
+    }
+    fail("CBOR additional info is reserved", start);
+  }
+  function asLength(n, start) {
+    if (typeof n === "bigint") {
+      if (n > BigInt(Number.MAX_SAFE_INTEGER)) fail("CBOR length is too large", start);
+      return Number(n);
+    }
+    return n;
+  }
+  function readBytes2(n) {
+    need(n);
+    const out = view2.slice(o, o + n);
+    o += n;
+    return out;
+  }
+  function atBreak() {
+    if (o >= view2.length) fail("CBOR decode ran past the end", o);
+    if (view2[o] !== 255) return false;
+    o += 1;
+    return true;
+  }
+  function integerValue(major, raw) {
+    const n = typeof raw === "bigint" ? raw : BigInt(raw);
+    if (n > 0xffffffffffffffffn) {
+      warn("bigint", "Integer beyond 64 bits; may fail to display in ord.");
+    }
+    if (major === 0) {
+      if (n <= BigInt(Number.MAX_SAFE_INTEGER)) return Number(n);
+      return n;
+    }
+    const signed = -1n - n;
+    if (signed >= BigInt(Number.MIN_SAFE_INTEGER)) return Number(signed);
+    return signed;
+  }
+  function readIndefinite(major) {
+    warn("indefinite", "Indefinite-length item; may fail to display in ord.");
+    if (major === 2 || major === 3) {
+      const parts = [];
+      while (!atBreak()) {
+        const chunk = readValue();
+        if (major === 2 && !(chunk instanceof Uint8Array)) fail("CBOR byte string chunk is not bytes");
+        if (major === 3 && typeof chunk !== "string") fail("CBOR text chunk is not text");
+        parts.push(chunk);
+      }
+      return major === 2 ? concatBytes6(parts) : parts.join("");
+    }
+    if (major === 4) {
+      const arr = [];
+      while (!atBreak()) arr.push(readValue());
+      return arr;
+    }
+    if (major === 5) {
+      const obj = {};
+      const seen = /* @__PURE__ */ new Set();
+      while (!atBreak()) {
+        const key = readValue();
+        const id = keyId(key);
+        if (seen.has(id)) warn("duplicate", `Duplicate map key ${keyToString2(key)}.`);
+        seen.add(id);
+        assignKey2(obj, keyToString2(key), readValue());
+      }
+      return obj;
+    }
+    fail("CBOR indefinite length is not allowed here");
+  }
+  function readValue() {
+    const start = o;
+    const b = u8();
+    if (b === 255) fail("CBOR unexpected break", start);
+    const major = b >> 5;
+    const ai = b & 31;
+    if (ai === 31) return readIndefinite(major);
+    if (ai >= 28 && ai <= 30) fail("CBOR additional info is reserved", start);
+    if (major === 0) return integerValue(0, readLen(ai, start));
+    if (major === 1) return integerValue(1, readLen(ai, start));
+    if (major === 2) return readBytes2(asLength(readLen(ai, start), start));
+    if (major === 3) return new TextDecoder().decode(readBytes2(asLength(readLen(ai, start), start)));
+    if (major === 4) {
+      const n = asLength(readLen(ai, start), start);
+      const arr = [];
+      for (let i = 0; i < n; i++) arr.push(readValue());
+      return arr;
+    }
+    if (major === 5) {
+      const n = asLength(readLen(ai, start), start);
+      const obj = {};
+      const seen = /* @__PURE__ */ new Set();
+      for (let i = 0; i < n; i++) {
+        const key = readValue();
+        const id = keyId(key);
+        if (seen.has(id)) warn("duplicate", `Duplicate map key ${keyToString2(key)}.`);
+        seen.add(id);
+        assignKey2(obj, keyToString2(key), readValue());
+      }
+      return obj;
+    }
+    if (major === 6) {
+      const tag2 = readLen(ai, start);
+      warn("tag", "CBOR tag; may fail to display in ord.");
+      const tagNum = typeof tag2 === "bigint" ? tag2 : BigInt(tag2);
+      if (tagNum === 2n || tagNum === 3n) {
+        warn("bigint", "Integer beyond 64 bits; may fail to display in ord.");
+      }
+      return readValue();
+    }
+    if (major === 7) {
+      if (ai === 20) return false;
+      if (ai === 21) return true;
+      if (ai === 22 || ai === 23) return null;
+      if (ai === 25) {
+        warn("float", "Float; may fail to display in ord.");
+        need(2);
+        const half = view2[o] << 8 | view2[o + 1];
+        o += 2;
+        const sign = half & 32768 ? -1 : 1;
+        const exp = half >> 10 & 31;
+        const frac = half & 1023;
+        if (exp === 0) return sign * (frac / 1024) * 2 ** -14;
+        if (exp === 31) return frac ? Number.NaN : sign * Number.POSITIVE_INFINITY;
+        return sign * (1 + frac / 1024) * 2 ** (exp - 15);
+      }
+      if (ai === 26) {
+        warn("float", "Float; may fail to display in ord.");
+        const raw = readBytes2(4);
+        return new DataView(raw.buffer, raw.byteOffset, 4).getFloat32(0);
+      }
+      if (ai === 27) {
+        warn("float", "Float; may fail to display in ord.");
+        const raw = readBytes2(8);
+        return new DataView(raw.buffer, raw.byteOffset, 8).getFloat64(0);
+      }
+      fail(`CBOR decode failed at major ${major}`, start);
+    }
+    fail(`CBOR decode failed at major ${major}`, start);
+  }
+  try {
+    if (!view2.length) fail("CBOR decode ran past the end", 0);
+    const value = readValue();
+    return { ok: true, value, end: o, warnings, trailing: o !== view2.length, trailingOffset: o };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err.message,
+      offset: err.offset ?? o,
+      warnings,
+      end: o
+    };
+  }
+}
+function renderTag5Value(value, indent = 0) {
+  const pad = "  ".repeat(indent);
+  if (value === null || value === void 0) return "null";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number" || typeof value === "bigint") return String(value);
+  if (typeof value === "string") return value;
+  if (value instanceof Uint8Array) return toUpperHex(value);
+  if (Array.isArray(value)) {
+    if (!value.length) return "[]";
+    return value.map((item) => `${pad}- ${renderTag5Value(item, indent + 1)}`).join("\n");
+  }
+  if (typeof value === "object") {
+    const keys = Reflect.ownKeys(value).filter((k) => Object.prototype.propertyIsEnumerable.call(value, k));
+    if (!keys.length) return "{}";
+    return keys.map((key) => {
+      const rendered = renderTag5Value(value[key], indent + 1);
+      const nested = rendered.includes("\n");
+      return nested ? `${pad}${String(key)}:
+${rendered}` : `${pad}${String(key)}: ${rendered}`;
+    }).join("\n");
+  }
+  return String(value);
+}
+function decodeFirstItem(bytes, end) {
+  const slice = bytes.subarray(0, end);
+  try {
+    return { value: decodeCbor(slice), decodedWithLookup: true };
+  } catch (err) {
+    return { value: null, decodedWithLookup: false, decodeError: err.message };
+  }
+}
+function validateTag5(input) {
+  const errors = [];
+  const warnings = [];
+  let bytes;
+  try {
+    bytes = hexToBytes3(input);
+  } catch (err) {
+    return {
+      ok: false,
+      source: "hex",
+      errors: [err.message],
+      warnings,
+      chunks: [],
+      metadata: new Uint8Array(),
+      value: null,
+      text: ""
+    };
+  }
+  let source = "cbor";
+  let chunks = [];
+  let metadata = bytes;
+  const envelope = findOrdEnvelope(bytes);
+  if (envelope) {
+    source = "script";
+    const extracted = extractTag5Chunks(bytes);
+    errors.push(...extracted.errors);
+    chunks = extracted.chunks;
+    metadata = extracted.metadata || concatBytes6(chunks);
+    if (!chunks.length && !extracted.errors.length) errors.push("Envelope has no Tag 5 metadata pushes.");
+  }
+  const scan = scanCbor(metadata);
+  warnings.push(...scan.warnings.map((w) => w.message));
+  let value = null;
+  let text = "";
+  if (!scan.ok) {
+    errors.push(`Invalid CBOR at byte offset ${scan.offset}: ${scan.error}`);
+  } else {
+    if (scan.trailing) {
+      errors.push(`Trailing bytes after the first CBOR item at byte offset ${scan.trailingOffset}.`);
+    }
+    const decoded = decodeFirstItem(metadata, scan.end);
+    if (decoded.decodedWithLookup) value = decoded.value;
+    else {
+      value = scan.value;
+      if (decoded.decodeError) warnings.push(`Lookup decoder: ${decoded.decodeError}`);
+    }
+    text = renderTag5Value(value);
+  }
+  const uniqueWarnings = [...new Set(warnings)];
+  return {
+    ok: errors.length === 0 && scan.ok && !scan.trailing,
+    source,
+    errors,
+    warnings: uniqueWarnings,
+    chunks,
+    metadata,
+    value,
+    text,
+    offset: scan.ok ? scan.trailing ? scan.trailingOffset : null : scan.offset
+  };
+}
+
 // src/contentType.js
 var EXT_MIME = {
   txt: "text/plain",
@@ -13020,6 +13747,11 @@ function contentTypeForFile(filename, browserType) {
   const ext = String(filename || "").split(".").pop().toLowerCase();
   return EXT_MIME[ext] || "application/octet-stream";
 }
+function inscribeContentTypeForFile(filename, browserType) {
+  const ext = String(filename || "").split(".").pop().toLowerCase();
+  if (ext === "txt") return "text/plain;charset=utf-8";
+  return contentTypeForFile(filename, browserType);
+}
 function assertBody(body) {
   if (!(body instanceof Uint8Array)) throw new Error("Content must be bytes.");
   if (!body.length) throw new Error("Content is empty.");
@@ -13028,6 +13760,7 @@ function assertBody(body) {
 
 // src/inscribe.js
 var MAX_STANDARD_TX_WEIGHT = 4e5;
+var SAFE_STANDARD_TX_WEIGHT = 39e4;
 var NETWORK_NAME = "signet";
 var NET = TEST_NETWORK;
 var SIGNET_API_ORIGIN = "https://mempool.space";
@@ -13099,15 +13832,45 @@ function feeFor(vsize, rate) {
 function customScripts() {
   return [OutOrdinalReveal];
 }
-function buildEnvelope({ body, contentType, revealPriv }) {
+function metadataBytes(metadata) {
+  if (metadata == null || metadata === "") return null;
+  if (metadata instanceof Uint8Array) return metadata.length ? metadata : null;
+  throw new Error("Metadata must be CBOR bytes.");
+}
+function inscriptionTags(contentType, metadata) {
+  const tags = { contentType };
+  const bytes = metadataBytes(metadata);
+  if (!bytes) return tags;
+  tags.unknown = tag5Chunks(bytes).map((chunk) => [Uint8Array.of(5), Uint8Array.from(chunk)]);
+  return tags;
+}
+function metadataFromScript(script) {
+  const extracted = extractTag5Chunks(script);
+  return extracted.metadata && extracted.metadata.length ? extracted.metadata : null;
+}
+function assertMetadataRoundTrip(leaf, metadata) {
+  const expected = metadataBytes(metadata);
+  const parsed = parseInscriptions(Script.decode(leaf.script), true);
+  if (!parsed || !parsed.length) throw new Error("Envelope did not parse.");
+  const got = metadataFromScript(leaf.script);
+  if (!expected) {
+    if (got) throw new Error("Envelope carried Tag 5 metadata that was not requested.");
+    return parsed;
+  }
+  if (!got || !sameBytes(got, expected)) throw new Error("Tag 5 metadata did not round-trip.");
+  return parsed;
+}
+function buildEnvelope({ body, contentType, revealPriv, metadata }) {
   assertBody(body);
   const type = String(contentType || "application/octet-stream");
   if (type.length > 128) throw new Error("Content type is too long.");
-  const inscription = { tags: { contentType: type }, body };
+  const meta = metadataBytes(metadata);
+  const inscription = { tags: inscriptionTags(type, meta), body };
   const leaf = p2tr_ord_reveal(pubSchnorr(revealPriv), [inscription]);
+  assertMetadataRoundTrip(leaf, meta);
   const payment = p2tr(void 0, leaf, NET, true, customScripts());
   assertSignetAddress(payment.address);
-  return { inscription, leaf, payment, contentType: type };
+  return { inscription, leaf, payment, contentType: type, metadata: meta };
 }
 function buildRevealTx({ payment, revealPriv, commitTxid, commitVout, commitValue, dest, postage }) {
   const tx = new Transaction({ customScripts: customScripts() });
@@ -13123,10 +13886,10 @@ function buildRevealTx({ payment, revealPriv, commitTxid, commitVout, commitValu
   tx.finalize();
   return tx;
 }
-function preparePlan({ body, contentType, revealPriv, dest, feeRate }) {
+function preparePlan({ body, contentType, revealPriv, dest, feeRate, metadata }) {
   const destination = assertSignetAddress(dest);
   const rate = assertFeeRate(feeRate);
-  const env = buildEnvelope({ body, contentType, revealPriv });
+  const env = buildEnvelope({ body, contentType, revealPriv, metadata });
   const probe = buildRevealTx({
     payment: env.payment,
     revealPriv,
@@ -13147,79 +13910,17 @@ function preparePlan({ body, contentType, revealPriv, dest, feeRate }) {
     feeRate: rate,
     contentType: env.contentType,
     body,
+    metadata: env.metadata,
     revealPriv,
     payment: env.payment,
     revealScript: env.leaf.script,
     commitAddress: env.payment.address,
     revealVsize: probe.vsize,
+    revealWeight: probe.weight,
     revealFee,
     postage: POSTAGE,
-    commitValue
-  };
-}
-function makeCommitTx({ funding: funding2, picked, commitAddress, commitValue, change }) {
-  const tx = new Transaction();
-  for (const u of picked) {
-    tx.addInput({
-      txid: u.txid,
-      index: u.vout,
-      witnessUtxo: { script: funding2.script, amount: BigInt(u.value) }
-    });
-  }
-  tx.addOutputAddress(commitAddress, commitValue, NET);
-  if (change >= 546n) tx.addOutputAddress(funding2.address, change, NET);
-  const signed = tx.sign(funding2.priv);
-  if (!signed) throw new Error("Commit did not sign. The UTXO is not spendable by this signet key.");
-  tx.finalize();
-  return tx;
-}
-function buildCommit({ funding: funding2, utxos, plan: plan2 }) {
-  assertSignetAddress(plan2.commitAddress);
-  const clean2 = (utxos || []).map((u) => ({ txid: String(u.txid), vout: Number(u.vout), value: BigInt(u.value) })).filter((u) => u.txid && Number.isInteger(u.vout) && u.value > 0n).sort((a, b) => a.value > b.value ? -1 : 1);
-  if (!clean2.length) throw new Error("No signet UTXOs on the funding address yet.");
-  let sum = 0n;
-  const picked = [];
-  for (const u of clean2) {
-    picked.push(u);
-    sum += u.value;
-    if (sum < plan2.commitValue) continue;
-    const bare = makeCommitTx({ funding: funding2, picked, commitAddress: plan2.commitAddress, commitValue: plan2.commitValue, change: 0n });
-    const bareFee = feeFor(bare.vsize, plan2.feeRate);
-    const bareChange = sum - plan2.commitValue - bareFee;
-    if (bareChange < 0n) continue;
-    if (bareChange < 546n) {
-      return finishCommit(bare, plan2, sum, 0n);
-    }
-    const withChange = makeCommitTx({
-      funding: funding2,
-      picked,
-      commitAddress: plan2.commitAddress,
-      commitValue: plan2.commitValue,
-      change: bareChange
-    });
-    const fee = feeFor(withChange.vsize, plan2.feeRate);
-    const change = sum - plan2.commitValue - fee;
-    if (change >= 546n) {
-      const exact = change === bareChange ? withChange : makeCommitTx({ funding: funding2, picked, commitAddress: plan2.commitAddress, commitValue: plan2.commitValue, change });
-      return finishCommit(exact, plan2, sum, change);
-    }
-    return finishCommit(bare, plan2, sum, 0n);
-  }
-  throw new Error(`Not enough signet coins. Found ${sum} sats. The commit output needs ${plan2.commitValue} sats plus the commit fee.`);
-}
-function finishCommit(tx, plan2, inputSum, change) {
-  const raw = tx.extract();
-  const out = tx.getOutput(0);
-  if (out.amount !== plan2.commitValue) throw new Error("Commit output amount mismatch.");
-  return {
-    tx,
-    hex: hex.encode(raw),
-    txid: tx.id,
-    vbytes: tx.vsize,
-    bytes: raw.length,
-    fee: inputSum - plan2.commitValue - change,
-    change,
-    inputSum
+    commitValue,
+    weightWarning: probe.weight > SAFE_STANDARD_TX_WEIGHT
   };
 }
 function buildReveal({ plan: plan2, commitTxid, commitVout = 0, commitValue }) {
@@ -13237,6 +13938,13 @@ function buildReveal({ plan: plan2, commitTxid, commitVout = 0, commitValue }) {
   const witness = tx.getInput(0).finalScriptWitness;
   const parsed = parseWitness(witness);
   if (!parsed || !parsed.length) throw new Error("Reveal witness has no inscription.");
+  const script = witness[witness.length - 2];
+  const got = metadataFromScript(script);
+  const expected = metadataBytes(plan2.metadata);
+  if (expected && (!got || !sameBytes(got, expected))) {
+    throw new Error("Reveal witness Tag 5 metadata did not round-trip.");
+  }
+  if (!expected && got) throw new Error("Reveal witness carried unexpected Tag 5 metadata.");
   return {
     tx,
     hex: hex.encode(raw),
@@ -13263,6 +13971,7 @@ function recoveryFile(plan2, funding2) {
     postage: Number(plan2.postage),
     commitValue: Number(plan2.commitValue)
   };
+  if (plan2.metadata && plan2.metadata.length) file.metadataHex = hex.encode(plan2.metadata);
   if (funding2?.wif && funding2?.hex) {
     file.fundingKeyWif = funding2.wif;
     file.fundingKeyHex = funding2.hex;
@@ -13275,12 +13984,14 @@ function planFromRecovery(file) {
   if (reveal.wif !== file.keyWif) throw new Error("Recovery WIF does not match the hex key.");
   const body = hex.decode(file.bodyHex || "");
   assertBody(body);
+  const metadata = file.metadataHex ? hex.decode(String(file.metadataHex).trim()) : void 0;
   const plan2 = preparePlan({
     body,
     contentType: file.contentType,
     revealPriv: reveal.priv,
     dest: file.destination,
-    feeRate: file.feeRate
+    feeRate: file.feeRate,
+    metadata
   });
   if (plan2.commitAddress !== file.commitAddress) throw new Error("Commit address does not match this key and content.");
   if (hex.encode(plan2.revealScript) !== String(file.revealScript || "").toLowerCase()) {
@@ -13380,6 +14091,12 @@ function psbtResult(tx, plan2, inputSum, change, fee, inputs) {
     commitValue: plan2.commitValue
   };
 }
+function signCommitPsbt(psbtBase64, priv) {
+  const tx = Transaction.fromPSBT(base64ToBytes(psbtBase64));
+  const signed = tx.sign(priv);
+  if (!signed) throw new Error("Commit did not sign. The UTXO is not spendable by this signet key.");
+  return bytesToBase64(tx.toPSBT());
+}
 function finalizeCommitPsbt(psbtBase64, plan2) {
   const tx = Transaction.fromPSBT(base64ToBytes(psbtBase64));
   tx.finalize();
@@ -13425,6 +14142,308 @@ function sameBytes(a, b) {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
+}
+
+// src/metadata.js
+function looksLikeJson(text) {
+  const s = String(text || "").trim();
+  if (!s) return false;
+  const c = s[0];
+  return c === "{" || c === "[" || c === '"' || c === "-" || c >= "0" && c <= "9" || s === "true" || s === "false" || s === "null";
+}
+function hexToBytes4(hex4) {
+  const clean2 = String(hex4 ?? "").trim().replace(/^0x/i, "").replace(/\s+/g, "");
+  if (!clean2) throw new Error("Paste JSON or CBOR hex, or leave metadata empty.");
+  if (!/^[0-9a-fA-F]+$/.test(clean2) || clean2.length % 2) {
+    throw new Error("Metadata is not JSON and not even-length CBOR hex.");
+  }
+  const bytes = new Uint8Array(clean2.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = Number.parseInt(clean2.slice(i * 2, i * 2 + 2), 16);
+  return bytes;
+}
+function previewFromValidation(result) {
+  return {
+    ok: result.ok,
+    errors: result.errors,
+    warnings: result.warnings,
+    value: result.value,
+    text: result.text || (result.value != null ? renderTag5Value(result.value) : "")
+  };
+}
+function describeMetadataBytes(bytes) {
+  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (!src.length) {
+    return {
+      ok: true,
+      empty: true,
+      bytes: src,
+      hex: "",
+      byteLength: 0,
+      chunkCount: 0,
+      chunks: [],
+      warnings: [],
+      errors: [],
+      text: "",
+      value: null
+    };
+  }
+  const hex4 = toHex(src);
+  const checked = validateTag5(hex4);
+  const plan2 = tag5Plan(src);
+  const preview = previewFromValidation(checked);
+  return {
+    ok: checked.ok,
+    empty: false,
+    bytes: src,
+    hex: hex4,
+    byteLength: src.length,
+    chunkCount: plan2.chunks.length,
+    chunks: plan2.chunks,
+    warnings: preview.warnings,
+    errors: preview.errors,
+    text: preview.text,
+    value: preview.value
+  };
+}
+function encodeMetadataJson(value) {
+  return encodeCbor(value);
+}
+function parseMetadataJson(text) {
+  let value;
+  try {
+    value = JSON.parse(String(text));
+  } catch (err) {
+    throw new Error(`Metadata JSON is invalid: ${err.message}`);
+  }
+  const bytes = encodeMetadataJson(value);
+  const described = describeMetadataBytes(bytes);
+  if (!described.ok) {
+    throw new Error(described.errors[0] || "Encoded metadata is not valid Tag 5 CBOR.");
+  }
+  return described;
+}
+function parseMetadataHex(text) {
+  const bytes = hexToBytes4(text);
+  const described = describeMetadataBytes(bytes);
+  if (!described.ok) {
+    throw new Error(described.errors[0] || "Metadata CBOR is invalid.");
+  }
+  return described;
+}
+function parseMetadataInput(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return describeMetadataBytes(new Uint8Array());
+  if (looksLikeJson(raw)) return parseMetadataJson(raw);
+  return parseMetadataHex(raw);
+}
+function parseMetadataJsonFile(text) {
+  return parseMetadataJson(text);
+}
+
+// src/review.js
+function txidHex(txid) {
+  if (!txid) return "";
+  if (typeof txid === "string") return txid;
+  return hex.encode(txid);
+}
+function addressFromScript(script) {
+  if (!script) return "";
+  try {
+    const decoded = OutScript.decode(script);
+    const address = Address(NET).encode(decoded);
+    return assertSignetAddress(address);
+  } catch {
+    return "";
+  }
+}
+function loadTx(input) {
+  if (input && typeof input === "object" && typeof input.getInput === "function") {
+    return { tx: input, kind: input.isFinal ? "tx" : "psbt" };
+  }
+  if (input instanceof Uint8Array) {
+    if (input.length >= 5 && input[0] === 112 && input[1] === 115 && input[2] === 98 && input[3] === 116 && input[4] === 255) {
+      return { tx: Transaction.fromPSBT(input), kind: "psbt" };
+    }
+    return { tx: Transaction.fromRaw(input, { allowUnknownOutputs: true }), kind: "tx" };
+  }
+  const text = String(input || "").trim();
+  if (!text) throw new Error("Nothing to decode.");
+  if (/^[0-9a-fA-F]+$/.test(text) && text.length % 2 === 0) {
+    const bytes = hex.decode(text);
+    if (bytes.length >= 5 && bytes[0] === 112 && bytes[1] === 115 && bytes[2] === 98 && bytes[3] === 116 && bytes[4] === 255) {
+      return { tx: Transaction.fromPSBT(bytes), kind: "psbt" };
+    }
+    return { tx: Transaction.fromRaw(bytes, { allowUnknownOutputs: true }), kind: "tx" };
+  }
+  return { tx: Transaction.fromPSBT(base64ToBytes(text)), kind: "psbt" };
+}
+function inputAmount(tx, index) {
+  const input = tx.getInput(index);
+  if (input.witnessUtxo?.amount != null) return BigInt(input.witnessUtxo.amount);
+  if (input.nonWitnessUtxo) {
+    try {
+      const prev = Transaction.fromRaw(input.nonWitnessUtxo, { allowUnknownOutputs: true });
+      return BigInt(prev.getOutput(input.index).amount);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+function inputScript(tx, index) {
+  const input = tx.getInput(index);
+  if (input.witnessUtxo?.script) return input.witnessUtxo.script;
+  if (input.nonWitnessUtxo) {
+    try {
+      const prev = Transaction.fromRaw(input.nonWitnessUtxo, { allowUnknownOutputs: true });
+      return prev.getOutput(input.index).script;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+function decodePsbtOrTx(input) {
+  const { tx, kind } = loadTx(input);
+  const inputs = [];
+  let inputSum = 0n;
+  let missingAmount = false;
+  for (let i = 0; i < tx.inputsLength; i++) {
+    const raw = tx.getInput(i);
+    const amount = inputAmount(tx, i);
+    const script = inputScript(tx, i);
+    if (amount == null) missingAmount = true;
+    else inputSum += amount;
+    inputs.push({
+      txid: txidHex(raw.txid),
+      vout: Number(raw.index),
+      amount,
+      address: addressFromScript(script)
+    });
+  }
+  const outputs = [];
+  let outputSum = 0n;
+  for (let i = 0; i < tx.outputsLength; i++) {
+    const out = tx.getOutput(i);
+    const amount = BigInt(out.amount);
+    outputSum += amount;
+    let address = "";
+    try {
+      address = tx.getOutputAddress(i, NET) || addressFromScript(out.script);
+    } catch {
+      address = addressFromScript(out.script);
+    }
+    if (address) {
+      try {
+        address = assertSignetAddress(address);
+      } catch {
+        address = "";
+      }
+    }
+    outputs.push({ address, amount, script: out.script });
+  }
+  let fee = null;
+  try {
+    fee = tx.fee;
+  } catch {
+    fee = missingAmount ? null : inputSum - outputSum;
+  }
+  if (fee == null && !missingAmount) fee = inputSum - outputSum;
+  let vsize = null;
+  let weight = null;
+  try {
+    vsize = tx.vsize;
+    weight = tx.weight;
+  } catch {
+    vsize = estimateVsize(tx, inputs, outputs);
+  }
+  const feeRate = fee != null && vsize > 0 ? Number(fee) / vsize : null;
+  return {
+    kind,
+    signed: Boolean(tx.isFinal),
+    inputs,
+    outputs,
+    fee,
+    feeRate,
+    vsize,
+    weight,
+    inputSum: missingAmount ? null : inputSum,
+    outputSum
+  };
+}
+function estimateVsize(tx, inputs, outputs) {
+  const inputVb = inputs.reduce((n, _input, i) => {
+    const raw = tx.getInput(i);
+    const script = raw.witnessUtxo?.script;
+    if (script && script[0] === 0 && script[1] === 20) return n + 68;
+    if (script && script[0] === 0 && script[1] === 32) return n + 57.5;
+    if (script && script[0] === 81 && script[1] === 32) return n + 57.5;
+    return n + 68;
+  }, 0);
+  const outputVb = outputs.reduce((n, output) => {
+    const script = output.script;
+    if (script && script[0] === 81 && script[1] === 32) return n + 43;
+    if (script && script[0] === 0 && script[1] === 20) return n + 31;
+    return n + 43;
+  }, 0);
+  return Math.ceil(10.5 + inputVb + outputVb);
+}
+function commitMismatches(decoded, plan2, { changeAddress } = {}) {
+  const mismatches = [];
+  if (!decoded || !plan2) return ["Review is missing the commit or the plan."];
+  const commit = decoded.outputs[0];
+  if (!commit) {
+    mismatches.push("Commit has no outputs.");
+    return mismatches;
+  }
+  if (commit.amount !== plan2.commitValue) {
+    mismatches.push(`Commit amount is ${commit.amount} sats, plan expects ${plan2.commitValue}.`);
+  }
+  const expected = scriptPubKey(plan2.commitAddress).script;
+  if (!commit.script || commit.script.length !== expected.length || !commit.script.every((b, i) => b === expected[i])) {
+    mismatches.push("Commit output does not pay the plan commit address.");
+  }
+  if (commit.address && commit.address !== plan2.commitAddress) {
+    mismatches.push(`Commit address is ${commit.address}, plan expects ${plan2.commitAddress}.`);
+  }
+  if (decoded.outputs.length > 2) {
+    mismatches.push("Commit has more outputs than the commit and optional change.");
+  }
+  if (changeAddress && decoded.outputs[1]) {
+    if (decoded.outputs[1].address && decoded.outputs[1].address !== changeAddress) {
+      mismatches.push(`Change address is ${decoded.outputs[1].address}, expected ${changeAddress}.`);
+    }
+  }
+  if (decoded.fee != null && plan2.feeRate != null && decoded.vsize) {
+    const minFee = BigInt(Math.ceil(decoded.vsize * plan2.feeRate));
+    if (decoded.fee < minFee) {
+      mismatches.push(`Commit fee is ${decoded.fee} sats, under ${plan2.feeRate} sat/vB.`);
+    }
+  }
+  return mismatches;
+}
+function formatReview(decoded, { title } = {}) {
+  const lines = [];
+  if (title) lines.push(title);
+  lines.push(decoded.signed ? "Signed transaction" : "Unsigned transaction");
+  lines.push("Inputs");
+  decoded.inputs.forEach((input, i) => {
+    const amount = input.amount == null ? "amount unknown" : `${input.amount} sats`;
+    const address = input.address || "address unknown";
+    lines.push(`  ${i + 1}. ${input.txid}:${input.vout}  ${amount}  ${address}`);
+  });
+  lines.push("Outputs");
+  decoded.outputs.forEach((output, i) => {
+    const address = output.address || "script";
+    lines.push(`  ${i + 1}. ${address}  ${output.amount} sats`);
+  });
+  if (decoded.fee != null) {
+    const rate = decoded.feeRate == null ? "" : ` (${decoded.feeRate.toFixed(2)} sat/vB)`;
+    lines.push(`Fee ${decoded.fee} sats${rate}`);
+  } else {
+    lines.push("Fee unknown");
+  }
+  return lines.join("\n");
 }
 
 // node_modules/valibot/dist/index.mjs
@@ -14483,7 +15502,7 @@ function getGlobal() {
   if (typeof globalThis !== "undefined") return globalThis;
   if (typeof self !== "undefined") return self;
   if (typeof window !== "undefined") return window;
-  if (typeof globalThis !== "undefined") return globalThis;
+  if (typeof global !== "undefined") return global;
   return {};
 }
 var G = getGlobal();
@@ -14552,7 +15571,7 @@ function findKey(obj, key) {
 }
 var _global = (() => {
   if (typeof globalThis !== "undefined") return globalThis;
-  return typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : globalThis;
+  return typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : global;
 })();
 var isContextDefined = (context) => !isUndefined(context) && context !== _global;
 function merge(...objs) {
@@ -16250,13 +17269,13 @@ function normalizeArray(value) {
   return keys.length !== value.length || keys.some((key, index) => key !== String(index)) ? arrayToObject(value) : value;
 }
 function normalizeArrays(obj) {
-  const pending = [obj];
-  while (pending.length) {
-    const target = pending.pop();
+  const pending2 = [obj];
+  while (pending2.length) {
+    const target = pending2.pop();
     Object.keys(target).forEach((key) => {
       const value = target[key] = normalizeArray(target[key]);
       if (utils_default.isArray(value) || utils_default.isPlainObject(value)) {
-        pending.push(value);
+        pending2.push(value);
       }
     });
   }
@@ -16585,7 +17604,7 @@ function speedometer(samplesCount, min) {
   samplesCount = samplesCount || 10;
   const bytes = new Array(samplesCount);
   const timestamps = new Array(samplesCount);
-  let head = 0;
+  let head2 = 0;
   let tail = 0;
   let firstSampleTS;
   min = min !== void 0 ? min : 1e3;
@@ -16595,16 +17614,16 @@ function speedometer(samplesCount, min) {
     if (!firstSampleTS) {
       firstSampleTS = now;
     }
-    bytes[head] = chunkLength;
-    timestamps[head] = now;
+    bytes[head2] = chunkLength;
+    timestamps[head2] = now;
     let i = tail;
     let bytesCount = 0;
-    while (i !== head) {
+    while (i !== head2) {
       bytesCount += bytes[i++];
       i = i % samplesCount;
     }
-    head = (head + 1) % samplesCount;
-    if (head === tail) {
+    head2 = (head2 + 1) % samplesCount;
+    if (head2 === tail) {
       tail = (tail + 1) % samplesCount;
     }
     if (now - firstSampleTS < min) {
@@ -16769,11 +17788,11 @@ function buildFullPath(baseURL, requestedURL, allowAbsoluteUrls, config) {
 
 // node_modules/axios/lib/core/assertParamsAcyclic.js
 function assertParamsAcyclic(params) {
-  const pending = [{ value: params }];
+  const pending2 = [{ value: params }];
   const active = /* @__PURE__ */ new WeakSet();
   const visited = /* @__PURE__ */ new WeakSet();
-  while (pending.length) {
-    const { value, done } = pending.pop();
+  while (pending2.length) {
+    const { value, done } = pending2.pop();
     if (!utils_default.isPlainObject(value) && !utils_default.isArray(value)) continue;
     if (done) {
       active.delete(value);
@@ -16788,7 +17807,7 @@ function assertParamsAcyclic(params) {
     if (visited.has(value)) continue;
     visited.add(value);
     active.add(value);
-    pending.push({ value, done: true });
+    pending2.push({ value, done: true });
     const keys = Object.keys(value);
     if (Object.getOwnPropertySymbols && Object.getOwnPropertyDescriptor) {
       Object.getOwnPropertySymbols(value).forEach((key) => {
@@ -16800,10 +17819,10 @@ function assertParamsAcyclic(params) {
       if (key === "__proto__" || key === "constructor" || key === "prototype") {
         const descriptor = Object.getOwnPropertyDescriptor(value, key);
         if (descriptor && utils_default.hasOwnProp(descriptor, "value")) {
-          pending.push({ value: descriptor.value });
+          pending2.push({ value: descriptor.value });
         }
       } else {
-        pending.push({ value: value[key] });
+        pending2.push({ value: value[key] });
       }
     });
   }
@@ -16833,7 +17852,7 @@ var ownEnumerableKeysOfBoth = (a, b) => {
   return keys;
 };
 function mergeParams(a, b) {
-  const pending = [];
+  const pending2 = [];
   const copies = /* @__PURE__ */ new WeakMap();
   const empty = {};
   function copy(target, source) {
@@ -16849,12 +17868,12 @@ function mergeParams(a, b) {
     if (bases.has(base)) return bases.get(base);
     const result2 = {};
     bases.set(base, result2);
-    pending.push({ base, source, result: result2 });
+    pending2.push({ base, source, result: result2 });
     return result2;
   }
   const result = utils_default.isUndefined(b) ? copy(void 0, a) : copy(a, b);
-  while (pending.length) {
-    const { base, source, result: target } = pending.pop();
+  while (pending2.length) {
+    const { base, source, result: target } = pending2.pop();
     const baseKeys = new Set(ownEnumerableKeys(base));
     const sourceKeys = new Set(ownEnumerableKeys(source));
     const keys = /* @__PURE__ */ new Set([...baseKeys, ...sourceKeys]);
@@ -22092,9 +23111,11 @@ var funding = null;
 var plan = null;
 var revealKey = null;
 var built = null;
-var downloaded = false;
+var pending = null;
 var mode = "key";
 var destTouched = false;
+var commitBroadcast = false;
+var revealBroadcast = false;
 var wallet = createWallet();
 function log(msg) {
   const el = $("#log");
@@ -22134,7 +23155,7 @@ function contentFromForm() {
       reader.onerror = () => reject(new Error("Could not read the file."));
       reader.onload = () => resolve({
         body: new Uint8Array(reader.result),
-        contentType: contentTypeForFile(file.name, file.type),
+        contentType: inscribeContentTypeForFile(file.name, file.type),
         label: file.name
       });
       reader.readAsArrayBuffer(file);
@@ -22152,6 +23173,42 @@ function downloadJson(name, obj) {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+function currentMetadata() {
+  return parseMetadataInput($("#metadata").value);
+}
+function showMetadataPreview() {
+  const box = $("#metadataPreview");
+  const warn = $("#metadataWarn");
+  const raw = $("#metadata").value.trim();
+  if (!raw) {
+    box.hidden = true;
+    warn.hidden = true;
+    box.textContent = "";
+    warn.textContent = "";
+    return;
+  }
+  try {
+    const meta = currentMetadata();
+    box.hidden = false;
+    box.textContent = [
+      `CBOR ${meta.hex}`,
+      `${meta.byteLength} bytes, ${meta.chunkCount} Tag 5 chunk${meta.chunkCount === 1 ? "" : "s"} of at most 520 bytes`,
+      "Decoded preview:",
+      meta.text || "(empty)"
+    ].join("\n");
+    if (meta.warnings.length) {
+      warn.hidden = false;
+      warn.textContent = meta.warnings.join(" ");
+    } else {
+      warn.hidden = true;
+      warn.textContent = "";
+    }
+  } catch (err) {
+    box.hidden = true;
+    warn.hidden = false;
+    warn.textContent = err.message || String(err);
+  }
+}
 async function fetchFees() {
   const url2 = signetUrl("/signet/api/v1/fees/recommended");
   const res = await fetch(url2);
@@ -22162,12 +23219,25 @@ async function fetchFees() {
   $("#fee").value = String(rate);
   $("#feeNote").textContent = `Prefilled from mempool.space signet (half hour ${rate} sat/vB).`;
 }
+function revealPlanText() {
+  const metaBytes = plan.metadata ? plan.metadata.length : 0;
+  return [
+    "Reveal plan",
+    `Destination ${plan.destination}`,
+    `Postage ${sats(plan.postage)}`,
+    `Reveal fee ${sats(plan.revealFee)}`,
+    `Metadata ${metaBytes} bytes`,
+    `Reveal weight ${plan.revealWeight}`
+  ].join("\n");
+}
 async function onPrepare() {
   setBusy(true);
   log("");
   try {
     if (mode === "wallet" && !wallet.connected()) throw new Error("Connect a signet wallet first.");
     const content = await contentFromForm();
+    const metadata = currentMetadata();
+    if (!metadata.ok) throw new Error(metadata.errors[0] || "Metadata is invalid.");
     if (mode === "wallet" && !destTouched) $("#dest").value = wallet.connected().ordinalsAddress;
     const dest = assertSignetAddress($("#dest").value);
     const feeRate = assertFeeRate($("#fee").value);
@@ -22177,17 +23247,30 @@ async function onPrepare() {
       contentType: content.contentType,
       revealPriv: revealKey.priv,
       dest,
-      feeRate
+      feeRate,
+      metadata: metadata.empty ? void 0 : metadata.bytes
     });
-    downloaded = false;
     built = null;
+    pending = null;
+    commitBroadcast = false;
+    revealBroadcast = false;
     $("#commitAddr").textContent = plan.commitAddress;
     $("#need").textContent = `Commit output ${sats(plan.commitValue)} (postage ${sats(plan.postage)} + reveal fee ${sats(plan.revealFee)}). You also need a commit fee, so fund more than that.`;
+    const weightNote = $("#weightNote");
+    if (plan.revealWeight > SAFE_STANDARD_TX_WEIGHT) {
+      weightNote.hidden = false;
+      weightNote.textContent = `Reveal weight is ${plan.revealWeight}. That is over the 390,000 safe line and under the 400,000 cap.`;
+    } else {
+      weightNote.hidden = true;
+      weightNote.textContent = "";
+    }
     $("#prepareBox").hidden = false;
+    $("#reviewBox").hidden = true;
     $("#buildBox").hidden = true;
     $("#broadcastBox").hidden = true;
-    $("#buildBtn").disabled = true;
-    log(`Envelope ready for ${content.label} (${content.body.length} bytes, ${content.contentType}). Download the recovery file before building the commit.`);
+    $("#broadcast").disabled = true;
+    const metaNote = metadata.empty ? "no Tag 5 metadata" : `${metadata.byteLength} metadata bytes`;
+    log(`Envelope ready for ${content.label} (${content.body.length} bytes, ${content.contentType}, ${metaNote}). Review the commit before signing.`);
   } catch (err) {
     log(err.message || String(err));
   } finally {
@@ -22198,9 +23281,7 @@ function onDownload() {
   if (!plan) return;
   const fundingKey = mode === "wallet" ? void 0 : funding;
   downloadJson(`ink-signet-recovery-${plan.commitAddress.slice(0, 12)}.json`, recoveryFile(plan, fundingKey));
-  downloaded = true;
-  $("#buildBtn").disabled = false;
-  log("Recovery file downloaded. You can build the commit now.");
+  log("Recovery file downloaded. Contains the reveal private key. Anyone with it can spend the commit output.");
 }
 async function dropInscribed(utxos) {
   const kept = [];
@@ -22233,8 +23314,77 @@ async function dropInscribed(utxos) {
   }
   return { kept, skipped };
 }
+async function loadUtxos(address) {
+  const res = await fetch(signetUrl(`/signet/api/address/${address}/utxo`));
+  if (!res.ok) throw new Error(`UTXO lookup failed (${res.status}).`);
+  return res.json();
+}
+function showReview(decoded, mismatches) {
+  $("#reviewCommit").textContent = formatReview(decoded, { title: "Unsigned commit" });
+  $("#reviewPlan").textContent = revealPlanText();
+  const box = $("#reviewMismatch");
+  if (mismatches.length) {
+    box.hidden = false;
+    box.textContent = mismatches.join(" ");
+    $("#continueBtn").disabled = true;
+  } else {
+    box.hidden = true;
+    box.textContent = "";
+    $("#continueBtn").disabled = false;
+  }
+  $("#continueBtn").textContent = mode === "wallet" ? "Continue to wallet" : "Sign commit";
+  $("#reviewBox").hidden = false;
+  $("#buildBox").hidden = true;
+  $("#broadcast").disabled = true;
+}
+async function onReview() {
+  if (!plan) return;
+  setBusy(true);
+  log("");
+  try {
+    let paymentAddress;
+    let paymentPubkey;
+    let utxos;
+    let skipped = 0;
+    if (mode === "wallet") {
+      const session = wallet.connected();
+      if (!session) throw new Error("Connect a signet wallet first.");
+      paymentAddress = assertSignetAddress(session.paymentAddress);
+      paymentPubkey = session.paymentPubkey;
+      const fetched = await loadUtxos(paymentAddress);
+      ({ kept: utxos, skipped } = await dropInscribed(fetched));
+    } else {
+      paymentAddress = funding.address;
+      utxos = await loadUtxos(paymentAddress);
+    }
+    const psbt = buildCommitPsbt({
+      paymentAddress,
+      paymentPubkey,
+      utxos,
+      plan
+    });
+    const decoded = decodePsbtOrTx(psbt.psbtBase64);
+    const mismatches = commitMismatches(decoded, plan, { changeAddress: paymentAddress });
+    pending = { psbt, decoded, skipped, paymentAddress };
+    showReview(decoded, mismatches);
+    const skippedNote = skipped ? ` Left ${skipped} inscribed output${skipped === 1 ? "" : "s"} unspent.` : "";
+    log(`Review the unsigned commit.${skippedNote}`);
+  } catch (err) {
+    log(err.message || String(err));
+  } finally {
+    setBusy(false);
+  }
+}
 function showBuilt(commit, reveal, extra) {
   built = { commit, reveal };
+  const signedCommit = decodePsbtOrTx(commit.tx);
+  const signedReveal = decodePsbtOrTx(reveal.tx);
+  const mismatches = commitMismatches(signedCommit, plan, { changeAddress: pending?.paymentAddress });
+  $("#signedCommit").textContent = formatReview(signedCommit, { title: "Signed commit" });
+  $("#signedReveal").textContent = [
+    formatReview(signedReveal, { title: "Signed reveal" }),
+    revealPlanText()
+  ].join("\n");
   $("#commitHex").value = commit.hex;
   $("#revealHex").value = reveal.hex;
   $("#feeLine").textContent = [
@@ -22242,54 +23392,36 @@ function showBuilt(commit, reveal, extra) {
     `Reveal ${reveal.bytes} bytes, ${reveal.vbytes} vB, fee ${sats(reveal.fee)}`,
     `Postage ${sats(plan.postage)} to ${plan.destination}`,
     changeLine(commit.change),
-    extra || ""
+    extra || "",
+    mismatches.length ? mismatches.join(" ") : ""
   ].filter(Boolean).join("\n");
   $("#buildBox").hidden = false;
+  $("#broadcast").disabled = mismatches.length > 0;
 }
-async function onBuildWallet() {
-  const session = wallet.connected();
-  if (!session) throw new Error("Connect a signet wallet first.");
-  assertSignetAddress(session.paymentAddress);
-  const res = await fetch(signetUrl(`/signet/api/address/${session.paymentAddress}/utxo`));
-  if (!res.ok) throw new Error(`UTXO lookup failed (${res.status}).`);
-  const utxos = await res.json();
-  const { kept, skipped } = await dropInscribed(utxos);
-  const psbt = buildCommitPsbt({
-    paymentAddress: session.paymentAddress,
-    paymentPubkey: session.paymentPubkey,
-    utxos: kept,
-    plan
-  });
-  const inputsToSign = psbt.inputs.map((input, index) => ({
-    index,
-    address: session.paymentAddress,
-    publicKey: session.paymentPubkey
-  }));
-  log("Waiting for the wallet to sign the commit. It will not broadcast.");
-  const signed = await wallet.signPsbt(psbt.psbtBase64, inputsToSign, { broadcast: false });
-  const commit = finalizeCommitPsbt(signed, plan);
-  const reveal = buildReveal({ plan, commitTxid: commit.txid, commitVout: 0, commitValue: plan.commitValue });
-  const skippedNote = skipped ? `Left ${skipped} inscribed output${skipped === 1 ? "" : "s"} unspent.` : "";
-  showBuilt(commit, reveal, skippedNote);
-  log("Wallet signed the commit. The page signed the reveal. Nothing has been broadcast yet.");
-}
-async function onBuild() {
-  if (!plan || !downloaded) return;
+async function onContinue() {
+  if (!plan || !pending) return;
   setBusy(true);
   log("");
   try {
+    let signed;
     if (mode === "wallet") {
-      await onBuildWallet();
-      return;
+      const session = wallet.connected();
+      if (!session) throw new Error("Connect a signet wallet first.");
+      const inputsToSign = pending.psbt.inputs.map((input, index) => ({
+        index,
+        address: session.paymentAddress,
+        publicKey: session.paymentPubkey
+      }));
+      log("Waiting for the wallet to sign the commit. It will not broadcast.");
+      signed = await wallet.signPsbt(pending.psbt.psbtBase64, inputsToSign, { broadcast: false });
+    } else {
+      signed = signCommitPsbt(pending.psbt.psbtBase64, funding.priv);
     }
-    const url2 = signetUrl(`/signet/api/address/${funding.address}/utxo`);
-    const res = await fetch(url2);
-    if (!res.ok) throw new Error(`UTXO lookup failed (${res.status}).`);
-    const utxos = await res.json();
-    const commit = buildCommit({ funding, utxos, plan });
+    const commit = finalizeCommitPsbt(signed, plan);
     const reveal = buildReveal({ plan, commitTxid: commit.txid, commitVout: 0, commitValue: plan.commitValue });
-    showBuilt(commit, reveal);
-    log("Signed locally. Nothing has been broadcast yet.");
+    const skippedNote = pending.skipped ? `Left ${pending.skipped} inscribed output${pending.skipped === 1 ? "" : "s"} unspent.` : "";
+    showBuilt(commit, reveal, skippedNote);
+    log("Commit and reveal are signed. Review them, then broadcast. Nothing has been broadcast yet.");
   } catch (err) {
     log(err.message || String(err));
   } finally {
@@ -22311,13 +23443,16 @@ async function broadcast(raw) {
   return text;
 }
 async function onBroadcast() {
-  if (!built) return;
+  if (!built || $("#broadcast").disabled) return;
   setBusy(true);
   try {
     const commitId = await broadcast(built.commit.hex);
+    commitBroadcast = true;
+    revealBroadcast = false;
     log("Commit is in the mempool. Waiting until it is visible, then broadcasting the reveal.");
     await waitSeen(commitId);
     const revealId = await broadcast(built.reveal.hex);
+    revealBroadcast = true;
     showResult(commitId, revealId);
     pollBoth(commitId, revealId);
   } catch (err) {
@@ -22411,14 +23546,31 @@ async function onRecover(ev) {
     setBusy(false);
   }
 }
+async function onMetadataFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = parseMetadataJsonFile(text);
+    $("#metadata").value = text;
+    showMetadataPreview();
+    resetPlan();
+    log(`Loaded metadata JSON (${parsed.byteLength} CBOR bytes).`);
+  } catch (err) {
+    log(err.message || String(err));
+  }
+}
 function resetPlan() {
   plan = null;
   built = null;
-  downloaded = false;
+  pending = null;
+  revealKey = null;
   $("#prepareBox").hidden = true;
+  $("#reviewBox").hidden = true;
   $("#buildBox").hidden = true;
   $("#broadcastBox").hidden = true;
-  $("#buildBtn").disabled = true;
+  $("#broadcast").disabled = true;
 }
 function renderWallets() {
   const list = $("#walletList");
@@ -22480,6 +23632,12 @@ function setMode(next) {
   }
   resetPlan();
 }
+window.addEventListener("beforeunload", (ev) => {
+  if (commitBroadcast && !revealBroadcast) {
+    ev.preventDefault();
+    ev.returnValue = "The commit is broadcast and the reveal is not. Leaving now can strand the commit output.";
+  }
+});
 $("#modeKey").onclick = () => {
   setMode("key");
 };
@@ -22495,13 +23653,13 @@ $("#disconnect").onclick = async () => {
   log("Wallet disconnected.");
 };
 $("#newKey").onclick = () => {
-  if (!confirm("Replace the throwaway signet key in this browser? Coins on the old address will not move with it.")) return;
+  if (!confirm("Replace the signet throwaway key in this browser? Coins on the old address will not move with it.")) return;
   funding = createKey();
   localStorage.setItem(STORE, funding.hex);
   $("#dest").value = funding.address;
   showFunding();
   resetPlan();
-  log("New throwaway signet key. Fund the new address. The old key is no longer stored here.");
+  log("New signet throwaway key. Fund the new address. The old key is no longer stored here.");
 };
 $("#prepare").onclick = () => {
   onPrepare();
@@ -22509,8 +23667,11 @@ $("#prepare").onclick = () => {
 $("#download").onclick = () => {
   onDownload();
 };
-$("#buildBtn").onclick = () => {
-  onBuild();
+$("#reviewBtn").onclick = () => {
+  onReview();
+};
+$("#continueBtn").onclick = () => {
+  onContinue();
 };
 $("#broadcast").onclick = () => {
   onBroadcast();
@@ -22518,6 +23679,11 @@ $("#broadcast").onclick = () => {
 $("#recoverFile").addEventListener("change", onRecover);
 $("#file").addEventListener("change", resetPlan);
 $("#text").addEventListener("input", resetPlan);
+$("#metadata").addEventListener("input", () => {
+  showMetadataPreview();
+  resetPlan();
+});
+$("#metadataFile").addEventListener("change", onMetadataFile);
 $("#dest").addEventListener("input", () => {
   destTouched = true;
 });
@@ -22530,34 +23696,3 @@ fetchFees().catch((err) => {
   $("#fee").value = "1";
   $("#feeNote").textContent = `Could not read the fee API (${err.message}). Defaulted to 1 sat/vB.`;
 });
-/*! Bundled license information:
-
-ieee754/index.js:
-  (*! ieee754. BSD-3-Clause License. Feross Aboukhadijeh <https://feross.org/opensource> *)
-
-buffer/index.js:
-  (*!
-   * The buffer module from node.js, for the browser.
-   *
-   * @author   Feross Aboukhadijeh <https://feross.org>
-   * @license  MIT
-   *)
-
-@noble/hashes/utils.js:
-  (*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
-
-@noble/secp256k1/lib/index.js:
-  (*! noble-secp256k1 - MIT License (c) 2019 Paul Miller (paulmillr.com) *)
-
-@scure/base/index.js:
-@scure/base/index.js:
-@scure/base/index.js:
-  (*! scure-base - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
-
-@noble/curves/utils.js:
-@noble/curves/abstract/modular.js:
-@noble/curves/abstract/curve.js:
-@noble/curves/abstract/weierstrass.js:
-@noble/curves/secp256k1.js:
-  (*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
-*/
