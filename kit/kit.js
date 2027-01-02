@@ -30,6 +30,14 @@ function setStatus(msg) {
   appendStatus($('#status'), (tag) => document.createElement(tag), msg);
 }
 
+function traitText(value, depth = 0) {
+  if (value == null) return '';
+  if (typeof value !== 'object') return String(value);
+  if (depth >= 3) return '…';
+  if (Array.isArray(value)) return value.map((item) => traitText(item, depth + 1)).filter(Boolean).join(', ');
+  return Object.entries(value).map(([key, nested]) => `${key}: ${traitText(nested, depth + 1)}`).join(' · ');
+}
+
 function shownName(item) {
   const label = itemLabel(item);
   if (item?.file && item.name && label !== item.name) return `${label} · ${item.name}`;
@@ -93,12 +101,13 @@ function renderRarity() {
   });
   const counts = tierCounts(rows.map((r) => r.rank), rows.length || 1);
   $('#tiers').innerHTML = Object.entries(counts).map(([name, n]) => `<span class="${name}"><i></i>${esc(name)} ${n}</span>`).join('');
-  $('#table').innerHTML = rows.slice(0, 200).map((r) => `<tr data-n="${r.n}"><td>${r.rank}</td><td>${r.score ?? ''}</td><td><span class="chip" data-tier="${esc(r.tier)}">${esc(r.tierLabel)}</span></td><td>${esc(r.n)}</td><td>${esc(shownName(r))}</td><td>${esc(Object.entries(r.t).map(([k, v]) => `${k}: ${v}`).join(' · '))}</td></tr>`).join('');
+  $('#table').innerHTML = rows.slice(0, 200).map((r) => `<tr data-n="${r.n}"><td>${r.rank}</td><td>${r.score ?? ''}</td><td><span class="chip" data-tier="${esc(r.tier)}">${esc(r.tierLabel)}</span></td><td>${esc(r.n)}</td><td>${esc(shownName(r))}</td><td>${esc(Object.entries(r.t).map(([k, v]) => `${k}: ${traitText(v)}`).join(' · '))}</td></tr>`).join('');
   const dist = {};
   for (const row of rows) {
     for (const [k, v] of Object.entries(row.t || {})) {
+      const text = traitText(v);
       dist[k] ??= {};
-      dist[k][v] = (dist[k][v] || 0) + 1;
+      dist[k][text] = (dist[k][text] || 0) + 1;
     }
   }
   $('#dist').innerHTML = Object.keys(dist).map((k) => {

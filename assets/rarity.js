@@ -25,11 +25,12 @@ export function standardScores(items) {
   }
   if (!keys.length) return;
   const supply = items.length;
+  const traitKey = (v) => (v && typeof v === 'object' ? JSON.stringify(v) : v);
   const counts = keys.map((k) => {
     const c = new Map();
     for (const i of items) {
       const t = i.t || {};
-      const v = k in t && t[k] != null ? t[k] : '\0';
+      const v = traitKey(k in t && t[k] != null ? t[k] : '\0');
       c.set(v, (c.get(v) || 0) + 1);
     }
     return c;
@@ -38,7 +39,7 @@ export function standardScores(items) {
     const t = i.t || {};
     let s = 0;
     keys.forEach((k, ki) => {
-      const v = k in t && t[k] != null ? t[k] : '\0';
+      const v = traitKey(k in t && t[k] != null ? t[k] : '\0');
       s += supply / counts[ki].get(v);
     });
     i.score = Math.round((s + Number.EPSILON) * 10000) / 10000;

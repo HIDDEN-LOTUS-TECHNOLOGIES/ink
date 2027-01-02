@@ -85,7 +85,7 @@ dialog::backdrop{background:#000c}
  .dlg{grid-template-columns:1fr}
  .dlg .art img,.dlg .art iframe{width:min(100%,70vw,50vh);max-height:min(70vw,50vh)}
 }
-.dlg table{width:100%;border-collapse:collapse;font-size:.9rem}.dlg td{border-bottom:1px solid var(--line);padding:.35rem 0;overflow-wrap:anywhere;text-transform:none}.dlg td:first-child{color:var(--mut);font-family:var(--mono);font-size:.75rem;text-transform:uppercase}
+.dlg table{width:100%;border-collapse:separate;border-spacing:.75rem 0;font-size:.9rem}.dlg td{border-bottom:1px solid var(--line);padding:.35rem 0;overflow-wrap:anywhere;text-transform:none}.dlg td:first-child{min-width:6rem;width:1%;color:var(--mut);font-family:var(--mono);font-size:.75rem;text-transform:uppercase;overflow-wrap:normal;white-space:nowrap}
 .btn{display:inline-block;font:700 .8rem var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:.6rem .9rem;margin:.75rem .5rem 0 0;background:none;color:var(--acc);border:1px solid var(--acc);cursor:pointer}
 .btn:hover:not(:disabled){background:var(--acc);color:#000;text-decoration:none}
 button:disabled,.btn:disabled{opacity:.45;cursor:not-allowed}
