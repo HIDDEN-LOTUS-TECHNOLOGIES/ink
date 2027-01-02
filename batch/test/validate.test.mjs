@@ -24,6 +24,8 @@ const PASSES = [
   'pass-gallery.yaml',
   'pass-shared-output.yaml',
   'pass-testnet-destination.yaml',
+  'pass-delegate-only.yaml',
+  'pass-empty-entry.yaml',
   'handbook-example.yaml',
 ];
 
@@ -40,7 +42,7 @@ const FAILS = {
   'fail-symbol.yaml': /symbol must be a single Unicode/,
   'fail-terms.yaml': /terms.cap must be/,
   'fail-turbo.yaml': /turbo must be/,
-  'fail-file-required.yaml': /file is required/,
+  'fail-file-type.yaml': /file must be a path string/,
   'fail-delegate.yaml': /Invalid inscription id/,
   'fail-destination.yaml': /Invalid Bitcoin address/,
   'fail-destination-same-sat.yaml': /destinations cannot be set in `shared-output` or `same-sat`/,

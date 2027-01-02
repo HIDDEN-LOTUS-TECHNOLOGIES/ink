@@ -33,6 +33,7 @@
   </section>
   <p class="disclaimer">Check only. Nothing is uploaded, signed, or broadcast.</p>
   <p class="note">The file is read with FileReader. The parser and schema check stay on this page. Schema: <a href="https://docs.ordinals.com/guides/batch-inscribing.html">Batch inscribing</a>.</p>
+  <p class="note">Supported YAML subset: block mappings, block sequences, plain scalars, quoted strings, comments, and the folded or literal block scalars used in the handbook example. Flow collections, anchors, aliases, tags, document markers such as <code>---</code>, and other multiline plain scalars are rejected. A <code>file</code> key is optional on each inscription, matching <code>ord</code>.</p>
 
   <label for="file">Choose a .yaml or .yml batch file</label>
   <input id="file" type="file" accept=".yaml,.yml,text/yaml,text/x-yaml">

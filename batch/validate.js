@@ -340,6 +340,10 @@ export function validateBatch(doc) {
     const entryErrors = [];
     const entryWarnings = [];
 
+    // ord src/wallet/batch/entry.rs: file is Option<PathBuf>.
+    // ord src/wallet/batch/file.rs test batchfile_no_delegate_no_file_allowed
+    // accepts a bare `-` entry. Delegate-only entries are valid.
+    if (entry == null) entry = Object.create(null);
     if (!isPlainObject(entry)) {
       entryErrors.push(issue('error', path, 'Each inscription must be a mapping.'));
       row.errors = entryErrors;
@@ -351,7 +355,7 @@ export function validateBatch(doc) {
     unknownKeys(entry, ENTRY_KEYS, path, entryErrors);
 
     if (entry.file == null || entry.file === '') {
-      entryErrors.push(issue('error', `${path}.file`, 'file is required.'));
+      row.file = null;
     } else if (typeof entry.file !== 'string') {
       entryErrors.push(issue('error', `${path}.file`, 'file must be a path string.'));
     } else {

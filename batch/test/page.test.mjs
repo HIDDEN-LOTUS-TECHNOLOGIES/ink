@@ -11,6 +11,9 @@ test('batch page CSP is first, offline, and uses status text', () => {
   assert.match(html, /connect-src 'none'/);
   assert.match(html, /role="status"/);
   assert.match(html, /Batch manifest validator/);
+  assert.match(html, /Supported YAML subset/);
+  assert.match(html, /Flow collections, anchors/);
+  assert.match(html, /file<\/code> key is optional/);
   assert.doesNotMatch(html, /innerHTML/);
   const js = read('batch/batch.js');
   assert.match(js, /FileReader/);

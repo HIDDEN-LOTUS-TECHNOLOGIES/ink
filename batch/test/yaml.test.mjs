@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseYaml, YamlError } from '../yaml.js';
+import { performance } from 'node:perf_hooks';
 
 test('parses comments, quoted colons, and block mappings', () => {
   const doc = parseYaml(`
@@ -79,6 +80,58 @@ test('rejects an unterminated quoted string with a line number', () => {
 test('rejects duplicate keys', () => {
   assert.throws(() => parseYaml('mode: separate-outputs\nmode: same-sat\n'), (error) => {
     assert.match(error.message, /Duplicate key "mode"/);
+    return true;
+  });
+});
+
+test('parses a bare empty sequence entry', () => {
+  const doc = parseYaml('mode: shared-output\ninscriptions:\n  -\n');
+  assert.equal(doc.inscriptions.length, 1);
+  assert.equal(doc.inscriptions[0], null);
+});
+
+test('100k internal spaces parse in linear time', () => {
+  const yaml = `note: "quoted: colon"${' '.repeat(100000)}# trailing comment\nmode: separate-outputs\n`;
+  const start = performance.now();
+  const doc = parseYaml(yaml);
+  const elapsed = performance.now() - start;
+  assert.equal(doc.note, 'quoted: colon');
+  assert.equal(doc.mode, 'separate-outputs');
+  assert.ok(elapsed < 200, `parsed in ${elapsed}ms`);
+});
+
+test('30k sequence entries parse without copying the line array', () => {
+  const lines = ['mode: separate-outputs', 'inscriptions:'];
+  for (let i = 0; i < 30000; i++) lines.push('- file: a.txt');
+  const yaml = `${lines.join('\n')}\n`;
+  const start = performance.now();
+  const doc = parseYaml(yaml);
+  const elapsed = performance.now() - start;
+  assert.equal(doc.inscriptions.length, 30000);
+  assert.equal(doc.inscriptions[0].file, 'a.txt');
+  assert.equal(doc.inscriptions[29999].file, 'a.txt');
+  assert.ok(elapsed < 1000, `parsed in ${elapsed}ms`);
+});
+
+test('deep nesting gives a clean line-numbered error', () => {
+  let yaml = 'k0:\n';
+  for (let i = 1; i <= 80; i++) yaml += `${'  '.repeat(i)}k${i}:\n`;
+  yaml += `${'  '.repeat(81)}end: 1\n`;
+  assert.throws(() => parseYaml(yaml), (error) => {
+    assert.ok(error instanceof YamlError);
+    assert.ok(error.line >= 1);
+    assert.match(error.message, /Line \d+:/);
+    assert.match(error.message, /Nesting is deeper than 64/);
+    assert.doesNotMatch(error.message, /Maximum call stack/);
+    return true;
+  });
+});
+
+test('files larger than 5 MB are rejected with a line number', () => {
+  const yaml = `note: ${'a'.repeat(5 * 1024 * 1024)}\n`;
+  assert.throws(() => parseYaml(yaml), (error) => {
+    assert.equal(error.line, 1);
+    assert.match(error.message, /larger than/);
     return true;
   });
 });
