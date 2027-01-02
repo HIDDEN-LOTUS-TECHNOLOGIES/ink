@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { propertiesFieldBytes } from '../../estimate/size.js';
-import { CBORGenerator, cborUtils, chunkedTagScriptBytes, decodeCbor, encodeCbor, encodeKitTag5, estimateAddedVbytes, kitTag5Metadata, kitTag5ScriptBytes } from '../cbor.js';
+import { CBORGenerator, buildTag5, cborUtils, chunkedTagScriptBytes, decodeCbor, encodeCbor, encodeKitTag5, estimateAddedVbytes, kitTag5Metadata, kitTag5ScriptBytes, tag5Chunks } from '../cbor.js';
 
 const config = {
   collectionName: 'Test Collection',
@@ -88,4 +88,16 @@ test('Show metadata hex encodes generateMetadata, not the raw row', () => {
 test('round-trips strings, arrays, maps, and integers', () => {
   const value = { name: 'n', attributes: [{ trait_type: 'Hat', value: 'cap' }], count: 3, ok: true, empty: null };
   assert.deepEqual(decodeCbor(encodeCbor(value)), value);
+});
+
+test('buildTag5 returns CBOR bytes and a 520-byte chunk plan', () => {
+  const value = { foo: 'bar', baz: [null, true, false, 0] };
+  const plan = buildTag5(value);
+  assert.deepEqual(decodeCbor(plan.bytes), value);
+  assert.equal(plan.byteLength, plan.bytes.length);
+  assert.equal(plan.chunks.length, tag5Chunks(plan.bytes).length);
+  assert.equal(plan.scriptBytes, chunkedTagScriptBytes(plan.bytes.length));
+  assert.equal(plan.addedVbytes, estimateAddedVbytes(plan.bytes.length));
+  assert.equal(tag5Chunks(new Uint8Array(520)).length, 1);
+  assert.equal(tag5Chunks(new Uint8Array(521)).length, 2);
 });
