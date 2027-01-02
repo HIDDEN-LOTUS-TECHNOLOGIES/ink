@@ -1,0 +1,10 @@
+mode: separate-outputs
+etching:
+  rune: THE•BEST•RUNE
+  divisibility: 2
+  premine: 1000.00
+  supply: 1000.00
+  symbol: BTC
+  turbo: false
+inscriptions:
+- file: mango.avif

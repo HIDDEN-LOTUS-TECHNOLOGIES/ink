@@ -1,0 +1,4 @@
+mode: separate-outputs
+sat: 5000000000
+inscriptions:
+- file: mango.avif

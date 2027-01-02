@@ -1,0 +1,5 @@
+mode: separate-outputs
+parents:
+- not-an-id
+inscriptions:
+- file: mango.avif

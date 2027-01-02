@@ -1,0 +1,5 @@
+mode: same-sat
+sat: 5000000000
+inscriptions:
+- file: mango.avif
+- file: tulip.png

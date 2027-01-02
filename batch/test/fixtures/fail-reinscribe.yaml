@@ -1,0 +1,4 @@
+mode: separate-outputs
+reinscribe: yesplease
+inscriptions:
+- file: mango.avif

@@ -1,0 +1,10 @@
+mode: separate-outputs
+inscriptions:
+- file: gallery.png
+  gallery:
+  - id: a4676e57277b70171d69dc6ad2781485b491fe0ff5870f6f6b01999e7180b29ei0
+    title: Incredible
+    traits:
+      background: blue
+      cool: true
+  - id: a4676e57277b70171d69dc6ad2781485b491fe0ff5870f6f6b01999e7180b29ei3

@@ -1,0 +1,5 @@
+mode: shared-output
+postage: 10000
+inscriptions:
+- file: mango.avif
+- file: tulip.png

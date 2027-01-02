@@ -9,6 +9,7 @@ Disallow: /kit/test/
 Disallow: /lookup/test/
 Disallow: /plan/test/
 Disallow: /preflight/test/
+Disallow: /batch/test/
 Disallow: /preflight/vendor/brotli-lib/LICENSE
 Disallow: /preflight/vendor/brotli-lib/LICENSE_THIRD_PARTY
 Disallow: /CNAME

@@ -1,0 +1,16 @@
+mode: separate-outputs
+etching:
+  rune: THE•BEST•RUNE
+  divisibility: 2
+  premine: 1000.00
+  supply: 10000.00
+  symbol: $
+  terms:
+    amount: 100.00
+    cap: ninety
+    height:
+      start: 850000
+      end: 840000
+  turbo: true
+inscriptions:
+- file: mango.avif

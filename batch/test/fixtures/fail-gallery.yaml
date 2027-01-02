@@ -1,0 +1,5 @@
+mode: separate-outputs
+inscriptions:
+- file: gallery.png
+  gallery:
+  - id: not-an-id

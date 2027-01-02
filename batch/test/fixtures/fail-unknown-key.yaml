@@ -1,0 +1,4 @@
+mode: separate-outputs
+mystery: true
+inscriptions:
+- file: mango.avif
