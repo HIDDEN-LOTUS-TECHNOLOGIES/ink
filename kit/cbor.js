@@ -211,10 +211,17 @@ export function kitTag5Name(item) {
 
 // Show metadata hex in kit/kit.js. The inscribed object is
 // { name: "<collection> #<n>", attributes: [{ trait_type, value }] }.
+function traitAttributeValue(value) {
+  if (value == null) return '';
+  if (typeof value !== 'object') return String(value);
+  if (Array.isArray(value)) return value.map(traitAttributeValue).filter(Boolean).join(', ');
+  return Object.entries(value).map(([key, nested]) => `${key}: ${traitAttributeValue(nested)}`).join(' · ');
+}
+
 export function kitTag5Metadata(item) {
   const traits = Object.entries(item?.t || {}).map(([trait_type, value]) => ({
     trait_type,
-    value: String(value),
+    value: traitAttributeValue(value),
   }));
   return { name: kitTag5Name(item), attributes: traits };
 }
@@ -228,6 +235,12 @@ function onChainTraitValue(value) {
   if (typeof value === 'string' && /^-?(?:0|[1-9]\d*)$/.test(value)) {
     const n = Number(value);
     if (Number.isSafeInteger(n) && String(n) === value) return n;
+  }
+  if (Array.isArray(value)) return value.map(onChainTraitValue);
+  if (value && typeof value === 'object' && !(value instanceof Uint8Array)) {
+    const out = {};
+    for (const [key, nested] of Object.entries(value)) out[key] = onChainTraitValue(nested);
+    return out;
   }
   return value;
 }

@@ -152,6 +152,25 @@ export function toIdList(items) {
   return ids.length ? `${ids.join('\n')}\n` : '';
 }
 
+function sameTraitValue(a, b) {
+  if ((a && typeof a === 'object') || (b && typeof b === 'object')) return deepEqual(a, b);
+  return String(a) === String(b);
+}
+
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    return a.every((value, index) => sameTraitValue(value, b[index]));
+  }
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  if (ak.length !== bk.length) return false;
+  return ak.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameTraitValue(a[key], b[key]));
+}
+
 export function sameItems(a, b) {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
@@ -162,7 +181,7 @@ export function sameItems(a, b) {
     const ak = Object.keys(a[i].t || {});
     const bk = Object.keys(b[i].t || {});
     if (ak.length !== bk.length) return false;
-    for (const k of ak) if (String(a[i].t[k]) !== String(b[i].t[k])) return false;
+    for (const k of ak) if (!sameTraitValue(a[i].t[k], b[i].t[k])) return false;
   }
   return true;
 }

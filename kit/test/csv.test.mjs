@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { encodeKitTag5Choice, toHex } from '../cbor.js';
 import { csvToItems, generateMetadataCSV, itemsToCsv, itemsToMagicEden, parseMetadataCSV } from '../metadataCsv.js';
 import { normalizeCollection, sameItems } from '../convert.js';
+
+function load(name) {
+  return JSON.parse(readFileSync(new URL(`../../data/${name}.json`, import.meta.url), 'utf8'));
+}
+
+function fixture(name) {
+  return readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+}
 
 test('layer CSV parses and generates', () => {
   const csv = 'layer_name,trait_name,inscription_id,rarity\nBackground,Blue Sky,,25\nCharacter,Hero,,50\n';
@@ -53,4 +63,36 @@ test('thumbnail urls survive the csv round trip and stay off the trait map', () 
   assert.equal(me[0].meta.high_res_img_url, 'https://cdn.example/hi.png');
   assert.equal(me[0].meta.collection_page_img_url, 'https://cdn.example/page.png');
   assert.equal(me[1].meta.high_res_img_url, 'https://cdn.example/two.png');
+});
+
+test('FUN parent JSON CSV JSON stays Tag 5 byte-identical at 418 bytes', () => {
+  const items = normalizeCollection(load('fun'));
+  const parent = items.find((item) => item.n === 0);
+  const csv = itemsToCsv(items);
+  assert.match(csv, /"\{""ASSISTANCE"":/);
+  assert.doesNotMatch(csv, /\[object Object\]/);
+  const back = csvToItems(csv);
+  assert.equal(sameItems(items, back), true);
+  const restored = back.find((item) => item.n === 0);
+  assert.deepEqual(restored.t.CREW, parent.t.CREW);
+  const hex = toHex(encodeKitTag5Choice(restored, { shape: 'map' }));
+  const onchain = fixture('fun-parent-tag5.hex').trim();
+  assert.equal(hex, onchain);
+  assert.equal(hex.length / 2, 418);
+});
+
+test('a broken nested CREW cell makes the round-trip check report a mismatch', () => {
+  const items = normalizeCollection(load('fun'));
+  const csv = itemsToCsv(items).replace(/"\{""ASSISTANCE"":.*?\}"/, '[object Object]');
+  assert.match(csv, /\[object Object\]/);
+  const back = csvToItems(csv);
+  assert.equal(sameItems(items, back), false);
+  const parent = back.find((item) => item.n === 0);
+  assert.equal(parent.t.CREW, '[object Object]');
+  assert.notEqual(toHex(encodeKitTag5Choice(parent, { shape: 'map' })).length / 2, 418);
+});
+
+test('fosterz CSV stays byte-identical to the flat-collection export', () => {
+  const items = normalizeCollection(load('fosterz'));
+  assert.equal(itemsToCsv(items), fixture('fosterz-flat.csv'));
 });

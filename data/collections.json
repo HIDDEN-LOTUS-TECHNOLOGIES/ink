@@ -18,8 +18,9 @@
   "name": "FUN!",
   "group": "Featured",
   "supply": 101,
+  "onchainSupply": 1000,
   "creator": "Casey Rodarmor \u00b7 photos by Parker Day",
-  "blurb": "Parent inscription plus 100 film portraits.",
+  "blurb": "1,000 photos on-chain. INK indexes the parent plus FUN! #1 through #100.",
   "thumb": "b1ef66c2d1a047cbaa6260b74daac43813924378fe08ef8545da4cb79e8fcf00i0"
  },
  {
