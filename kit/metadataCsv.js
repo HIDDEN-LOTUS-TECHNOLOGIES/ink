@@ -102,12 +102,87 @@ function csvCell(value) {
   return s;
 }
 
-function csvTraitValue(value) {
-  if (value && typeof value === 'object') return JSON.stringify(value);
-  return value;
+// New collection CSV starts with this marker. Files without it are parsed
+// the pre-prefix way: no s:/n:/b:/null: decoding.
+export const INK_CSV_V2_MARKER = '#ink-csv v2';
+
+// Collection trait CSV type prefixes, used only in marked v2 files.
+// Ordinary strings stay unprefixed. A string whose trimmed text would
+// otherwise read as JSON, a number, true, false, null, or a prefix is
+// written as s:<text>. Numbers are n:<number>, booleans are b:true or
+// b:false, and null is null:. Nested objects and arrays stay JSON text.
+const STRING_PREFIX = 's:';
+const NUMBER_PREFIX = 'n:';
+const BOOL_PREFIX = 'b:';
+const NULL_CELL = 'null:';
+
+function stripBom(text) {
+  return String(text ?? '').replace(/^\uFEFF/, '');
 }
 
-function parseTraitCell(cell) {
+function markerCells(line) {
+  const text = stripBom(line).trim();
+  if (text.includes(';') && !text.includes(',')) return text.split(';').map((cell) => cell.trim());
+  if (text.includes(',')) return text.split(',').map((cell) => stripBom(cell).trim());
+  return [text];
+}
+
+/** First-row INK CSV marker, including spreadsheet padding such as `#ink-csv v2,,,,,,,,`. */
+export function inspectInkCsvMarker(csv) {
+  const first = stripBom(csv).split(/\r?\n/).find((line) => line.trim());
+  if (!first) return null;
+  const cells = markerCells(first);
+  const token = stripBom(cells[0] || '').trim();
+  const match = token.match(/^#ink-csv v(.+)$/);
+  if (!match) return null;
+  if (cells.slice(1).some((cell) => cell !== '')) return null;
+  return { version: match[1], line: first };
+}
+
+export function unsupportedInkCsvVersionMessage(version) {
+  return `unsupported INK CSV version v${version}`;
+}
+
+export function csvHasV2Marker(csv) {
+  const marker = inspectInkCsvMarker(csv);
+  return Boolean(marker && marker.version === '2');
+}
+
+export function assertSupportedInkCsvVersion(csv) {
+  const marker = inspectInkCsvMarker(csv);
+  if (marker && marker.version !== '2') {
+    throw new Error(unsupportedInkCsvVersionMessage(marker.version));
+  }
+  return marker;
+}
+
+function looksLikeJsonText(text) {
+  const trimmed = String(text ?? '').trim();
+  return (trimmed.startsWith('{') && trimmed.endsWith('}'))
+    || (trimmed.startsWith('[') && trimmed.endsWith(']'));
+}
+
+function looksLikeTypedLiteral(text) {
+  const trimmed = String(text ?? '').trim();
+  if (trimmed.startsWith(STRING_PREFIX) || trimmed.startsWith(NUMBER_PREFIX) || trimmed.startsWith(BOOL_PREFIX) || trimmed === NULL_CELL) {
+    return true;
+  }
+  if (trimmed === 'true' || trimmed === 'false' || trimmed === 'null') return true;
+  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(trimmed)) return true;
+  return looksLikeJsonText(trimmed);
+}
+
+function csvTraitValue(value) {
+  if (value === null) return NULL_CELL;
+  if (typeof value === 'boolean') return `${BOOL_PREFIX}${value}`;
+  if (typeof value === 'number' && Number.isFinite(value)) return `${NUMBER_PREFIX}${value}`;
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  const text = String(value ?? '');
+  if (looksLikeTypedLiteral(text)) return `${STRING_PREFIX}${text}`;
+  return text;
+}
+
+function parseLegacyTraitCell(cell) {
   const text = String(cell ?? '');
   const trimmed = text.trim();
   const objectSyntax = trimmed.startsWith('{') && trimmed.endsWith('}');
@@ -120,6 +195,21 @@ function parseTraitCell(cell) {
     return cell;
   }
   return cell;
+}
+
+export function parseTraitCell(cell) {
+  const text = String(cell ?? '');
+  if (text.startsWith(STRING_PREFIX)) return text.slice(STRING_PREFIX.length);
+  if (text === NULL_CELL) return null;
+  if (text.startsWith(NUMBER_PREFIX)) {
+    const raw = text.slice(NUMBER_PREFIX.length);
+    const n = Number(raw);
+    if (raw !== '' && Number.isFinite(n) && String(n) === raw) return n;
+    return text;
+  }
+  if (text === `${BOOL_PREFIX}true`) return true;
+  if (text === `${BOOL_PREFIX}false`) return false;
+  return parseLegacyTraitCell(cell);
 }
 
 const RESERVED = new Set(['id', 'name', 'n', 'score', ...THUMB_KEYS]);
@@ -135,7 +225,7 @@ export function itemsToCsv(items) {
   }
   const thumbKeys = THUMB_KEYS.filter((key) => items.some((item) => item[key] != null && item[key] !== ''));
   const header = ['id', 'name', 'n', 'score', ...thumbKeys, ...keys.filter((key) => !thumbKeys.includes(key))];
-  const lines = [header.map(csvCell).join(',')];
+  const lines = [INK_CSV_V2_MARKER, header.map(csvCell).join(',')];
   for (const item of items) {
     const row = [item.id || '', item.name || '', item.n ?? '', item.score ?? ''];
     for (const k of thumbKeys) row.push(item[k] ?? '');
@@ -149,19 +239,25 @@ export function itemsToCsv(items) {
 }
 
 export function csvToItems(csv) {
-  const lines = String(csv || '').split(/\r?\n/).filter((line) => line.trim());
+  const text = stripBom(csv);
+  const marker = assertSupportedInkCsvVersion(text);
+  const lines = text.split(/\r?\n/).filter((line) => line.trim());
   if (!lines.length) return [];
-  const header = parseCSVLine(lines[0]);
+  const typed = Boolean(marker && marker.version === '2');
+  const body = typed ? lines.slice(1) : lines;
+  if (!body.length) return [];
+  const header = parseCSVLine(body[0]);
   const lower = header.map((h) => h.toLowerCase());
   if (!lower.includes('id')) throw new Error('CSV needs an id column.');
-  return lines.slice(1).map((line) => {
+  const parseCell = typed ? parseTraitCell : parseLegacyTraitCell;
+  return body.slice(1).map((line) => {
     const cells = parseCSVLine(line);
     const rec = {};
     header.forEach((key, i) => { rec[key] = cells[i] ?? ''; });
     const t = {};
     for (const key of header) {
       if (RESERVED.has(key.toLowerCase())) continue;
-      if (rec[key] !== '') t[key] = parseTraitCell(rec[key]);
+      if (rec[key] !== '') t[key] = parseCell(rec[key]);
     }
     const item = { id: rec.id || rec.ID || '', name: rec.name || rec.Name || '', t };
     const n = rec.n ?? rec.N;

@@ -6,6 +6,7 @@
 
 import { toIdList, toMagicEden, toUnisatInscriptions, toUnisatMeta } from './convert.js';
 import { inscriptionIdProblem, parseCanonicalInscriptionId } from './inscriptionId.js';
+import { csvHasV2Marker, inspectInkCsvMarker, parseTraitCell, unsupportedInkCsvVersionMessage } from './metadataCsv.js';
 import { MetadataValidator } from './metadataValidator.js';
 
 function acceptedId(value) {
@@ -361,6 +362,11 @@ function detectDelimiter(text) {
   return semis > commas ? ';' : ',';
 }
 
+function headerLineAfterMarker(text) {
+  const lines = stripBom(text).split(/\r?\n/).filter((line) => line.trim());
+  return lines[1] || '';
+}
+
 function singleCell(line) {
   const records = parseCsvRecords(`${String(line).trim()}\n`);
   if (records.length !== 1) return null;
@@ -390,8 +396,12 @@ function firstRowLooksLikeData(cells) {
 }
 
 function parseTraitsCsv(text) {
-  const delimiter = detectDelimiter(text);
-  const records = parseCsvRecords(text, delimiter);
+  const marker = inspectInkCsvMarker(text);
+  if (marker && marker.version !== '2') return emptyTraits(unsupportedInkCsvVersionMessage(marker.version));
+  const typed = csvHasV2Marker(text);
+  const delimiter = detectDelimiter(typed ? headerLineAfterMarker(text) : text);
+  let records = parseCsvRecords(text, delimiter);
+  if (typed && records.length) records = records.slice(1);
   if (!records.length) return emptyTraits('Traits file is empty.');
   const header = records[0].map((cell) => cell.trim());
   const data = records.slice(1);
@@ -414,7 +424,13 @@ function parseTraitsCsv(text) {
     const traits = {};
     for (const col of traitCols) {
       const value = String(cells[col.i] ?? '').trim();
-      if (value !== '') traits[col.name] = value;
+      if (value !== '') {
+        if (!typed) traits[col.name] = value;
+        else {
+          const decoded = parseTraitCell(value);
+          traits[col.name] = decoded !== null && typeof decoded === 'object' ? value : decoded;
+        }
+      }
     }
     const thumbs = {};
     for (const col of thumbCols) {

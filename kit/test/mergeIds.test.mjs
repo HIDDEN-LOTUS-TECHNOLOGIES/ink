@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { toIdList, toMagicEden, toUnisatInscriptions, toUnisatMeta } from '../convert.js';
-import { itemsToCsv } from '../metadataCsv.js';
+import { INK_CSV_V2_MARKER, itemsToCsv } from '../metadataCsv.js';
 import { MetadataValidator } from '../metadataValidator.js';
 import {
   HEADERLESS_WARNING,
@@ -592,6 +592,38 @@ test('merge page is noindex, self-only, and does not fetch or sign', () => {
   assert.doesNotMatch(home, /\/kit\/merge\//);
   assert.doesNotMatch(missing, /\/kit\/merge\//);
   assert.doesNotMatch(home, /\/lab\/signet\//);
+});
+
+test('legacy traits CSV keeps prefix-looking strings unchanged', () => {
+  const result = merged(`${A}\n`, `id,name,Hat,Flag\n${A},One,s:tar,b:true\n`);
+  assert.equal(result.items[0].t.Hat, 's:tar');
+  assert.equal(result.items[0].t.Flag, 'b:true');
+});
+
+test('marked v2 traits CSV decodes type prefixes', () => {
+  const result = merged(`${A}\n`, `${INK_CSV_V2_MARKER}\nid,name,Hat,Flag\n${A},One,s:tar,b:true\n`);
+  assert.equal(result.items[0].t.Hat, 'tar');
+  assert.equal(result.items[0].t.Flag, true);
+});
+
+test('padded comma and semicolon marker rows merge as v2', () => {
+  for (const marker of [`${INK_CSV_V2_MARKER},,,,,,,,`, `${INK_CSV_V2_MARKER};;;;`]) {
+    const result = merged(`${A}\n`, `${marker}\nid,name,Hat,Flag\n${A},One,s:tar,b:true\n`);
+    assert.equal(result.items[0].t.Hat, 'tar', marker);
+    assert.equal(result.items[0].t.Flag, true, marker);
+  }
+});
+
+test('a semicolon-delimited v2 traits file merges', () => {
+  const result = merged(`${A}\n`, `${INK_CSV_V2_MARKER}\nid;name;Hat;Flag\n${A};One;s:tar;b:true\n`);
+  assert.equal(result.items[0].t.Hat, 'tar');
+  assert.equal(result.items[0].t.Flag, true);
+});
+
+test('an unsupported INK CSV version is rejected by merge', () => {
+  const result = mergeIdsAndTraits(`${A}\n`, `#ink-csv v3\nid,name,Hat\n${A},One,cap\n`);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /unsupported INK CSV version v3/);
 });
 
 function escapeRegExp(value) {

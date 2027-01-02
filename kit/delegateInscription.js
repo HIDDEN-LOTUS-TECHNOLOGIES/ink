@@ -8,7 +8,7 @@
 // The delegate field value uses the same encoding as the parent field.
 // See docs.ordinals.com/inscriptions/provenance.html for inscription ID encodings.
 
-import { isValidInscriptionId, parseCanonicalInscriptionId } from './inscriptionId.js';
+import { decodeCanonicalIndexBytes, isValidInscriptionId, parseCanonicalInscriptionId } from './inscriptionId.js';
 
 export { isValidInscriptionId };
 
@@ -53,10 +53,7 @@ export function decodeDelegateTag11(tag11) {
   const txidBytes = bytes.slice(0, 32);
   txidBytes.reverse();
   const txid = [...txidBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const indexBytes = bytes.slice(32);
-  const padded = new Uint8Array(4);
-  padded.set(indexBytes);
-  const index = new DataView(padded.buffer).getUint32(0, true);
+  const index = decodeCanonicalIndexBytes(bytes.slice(32), 'Tag 11');
   return `${txid}i${index}`;
 }
 

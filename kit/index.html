@@ -48,6 +48,7 @@
     <button type="button" id="toMeta" disabled>UniSat meta.json</button>
   </p>
   <p class="note">Slug must match the folder name. Submission happens at unisat.io/submit. This page submits nothing. <a href="/kit/merge/">Merge IDs + traits</a> pairs an ids file with a traits file.</p>
+  <p class="note">New trait CSV starts with the marker line <code>#ink-csv v2</code>. That file keeps types with prefixes. Ordinary strings stay as written. A string whose trimmed text looks like JSON, a number, true, false, null, or a prefix is written as <code>s:</code> plus the text, so <code>{}</code>, <code>[1]</code>, <code>123</code>, <code>true</code>, and <code> s:tar</code> stay strings. Numbers are <code>n:</code> plus the number, booleans are <code>b:true</code> or <code>b:false</code>, and null is <code>null:</code>. Nested objects and arrays stay JSON. A CSV without the marker is read the old way, with no prefix decoding. JSON to CSV to JSON compares those types.</p>
   <p id="status" role="status"></p>
   <p id="roundOut" aria-live="polite"></p>
   <h2>Validation</h2>
