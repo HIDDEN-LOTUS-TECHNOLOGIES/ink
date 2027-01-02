@@ -1,0 +1,4 @@
+mode: separate-outputs
+inscriptions:
+- file: inscription.txt
+  satpoint: bc4c30829a9564c0d58e6287195622b53ced54a25711d1b86be7cd3a70ef61ed:0:0

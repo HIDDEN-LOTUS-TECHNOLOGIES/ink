@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Check an ord wallet batch YAML file before you pay to inscribe it. Nothing is uploaded, signed, or broadcast.">
+<link rel="canonical" href="https://ink.hiddenlotus.tech/batch/">
+<meta property="og:image" content="https://ink.hiddenlotus.tech/og.png">
+<meta property="og:title" content="INK batch manifest validator">
+<meta property="og:description" content="Check an ord wallet batch YAML file before you pay to inscribe it. Nothing is uploaded, signed, or broadcast.">
+<meta property="og:url" content="https://ink.hiddenlotus.tech/batch/">
+<meta name="twitter:card" content="summary_large_image">
+<title>INK batch manifest validator</title>
+<link rel="preload" href="/assets/fonts/ubuntu-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/ubuntu-mono-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/ink.css?v=e2">
+<link rel="stylesheet" href="batch.css?v=batch1">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="wrap"><a class="mark" href="/"><img src="/assets/img/lockup-header.svg" alt="INK by HLT" width="80" height="34"></a><span class="sys">STATUS // ONLINE</span></header>
+<main id="content" class="wrap batch">
+  <section class="hero">
+    <p class="crumb"><a href="/">Home</a> / Batch manifest</p>
+    <h1 class="page-title">Batch manifest validator</h1>
+    <p class="lede">Paste an <code>ord wallet batch</code> YAML file, or pick a .yaml or .yml file. This page checks the batch schema in this browser before you pay to inscribe it.</p>
+  </section>
+  <p class="disclaimer">Check only. Nothing is uploaded, signed, or broadcast.</p>
+  <p class="note">The file is read with FileReader. The parser and schema check stay on this page. Schema: <a href="https://docs.ordinals.com/guides/batch-inscribing.html">Batch inscribing</a>.</p>
+  <p class="note">Supported YAML subset: block mappings, block sequences, plain scalars, quoted strings, comments, and the folded or literal block scalars used in the handbook example. Flow collections, anchors, aliases, tags, document markers such as <code>---</code>, and other multiline plain scalars are rejected. A <code>file</code> key is optional on each inscription, matching <code>ord</code>.</p>
+
+  <label for="file">Choose a .yaml or .yml batch file</label>
+  <input id="file" type="file" accept=".yaml,.yml,text/yaml,text/x-yaml">
+  <label for="raw">Or paste YAML</label>
+  <textarea id="raw" spellcheck="false" autocomplete="off" placeholder="mode: separate-outputs"></textarea>
+  <p class="row">
+    <button type="button" id="validate">Validate</button>
+    <button type="button" id="sampleSeparate">Valid separate-outputs</button>
+    <button type="button" id="sampleParent">Valid parent + metadata</button>
+    <button type="button" id="sampleErrors">Manifest with errors</button>
+    <button type="button" id="download" disabled>Download report</button>
+  </p>
+  <p id="status" role="status"></p>
+
+  <h2>Summary</h2>
+  <div id="summary"></div>
+  <ul id="issues"></ul>
+
+  <h2>Entries</h2>
+  <div class="tablewrap" id="tablewrap" tabindex="0" role="region" aria-label="Batch entries">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>File</th>
+          <th>Delegate</th>
+          <th>Destination</th>
+          <th>Satpoint</th>
+          <th>Tag 5 bytes</th>
+          <th>Tag 5 chunks</th>
+          <th>Errors</th>
+          <th>Warnings</th>
+        </tr>
+      </thead>
+      <tbody id="table"></tbody>
+    </table>
+  </div>
+  <noscript><p>This check runs in the browser and needs JavaScript.</p></noscript>
+</main>
+<footer class="wrap"><span>INK BY <a href="https://hiddenlotus.tech">HIDDEN LOTUS TECHNOLOGIES</a> · <a href="https://x.com/hiddenl0tus">@hiddenl0tus</a></span><span>Art renders live from <a href="https://ordinals.com">ordinals.com</a>. Collections belong to their creators.</span></footer>
+<script type="module" src="./batch.js"></script>
+</body>
+</html>

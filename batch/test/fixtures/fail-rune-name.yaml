@@ -1,0 +1,13 @@
+mode: separate-outputs
+etching:
+  rune: the-best-rune
+  divisibility: 2
+  premine: 1000.00
+  supply: 10000.00
+  symbol: $
+  terms:
+    amount: 100.00
+    cap: 90
+  turbo: true
+inscriptions:
+- file: mango.avif

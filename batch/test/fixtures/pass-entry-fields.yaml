@@ -1,0 +1,9 @@
+mode: separate-outputs
+inscriptions:
+- file: mango.avif
+  delegate: 6ac5cacb768794f4fd7a78bf00f2074891fce68bd65c4ff36e77177237aacacai0
+  destination: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+  metaprotocol: DOPEPROTOCOL-42069
+  metadata:
+    title: Delicious Mangos
+    author: Satoshi Nakamoto

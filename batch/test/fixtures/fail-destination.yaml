@@ -1,0 +1,4 @@
+mode: separate-outputs
+inscriptions:
+- file: mango.avif
+  destination: bc1notanaddress

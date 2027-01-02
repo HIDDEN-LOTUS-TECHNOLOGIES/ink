@@ -1,0 +1,5 @@
+mode: separate-outputs
+inscriptions:
+- file: mango.avif
+  metadata:
+    count: .inf

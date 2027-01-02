@@ -1,0 +1,4 @@
+mode: separate-outputs
+postage: 12345
+inscriptions:
+- file: mango.avif
