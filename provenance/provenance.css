@@ -1,0 +1,19 @@
+main.provenance{width:100%;max-width:min(var(--max),100%);min-width:0}
+.provenance textarea{width:100%;max-width:42rem;min-height:9rem;background:#111;color:var(--fg);border:1px solid var(--line);font:400 .9rem var(--mono);padding:.5rem .6rem}
+.provenance select{width:100%;max-width:42rem;background:#111;color:var(--fg);border:1px solid var(--line);font:400 .9rem var(--mono);padding:.5rem .6rem;text-transform:none}
+.provenance .note{color:var(--mut);font-size:.85rem;max-width:42rem;margin:.2rem 0 .6rem;text-transform:none}
+.provenance table{max-width:42rem}
+.provenance #out,.provenance #out section{min-width:0;max-width:100%}
+.provenance .tablewrap{display:block;width:100%;max-width:min(100%,calc(100vw - 3rem));min-width:0;overflow:auto;max-height:28rem;border:1px solid var(--line);margin:.6rem 0 1rem}
+.provenance .tablewrap table{width:max-content;min-width:100%;max-width:none}
+.provenance .tablewrap td[class^="status-"]{white-space:nowrap}
+.provenance td,.provenance th{overflow-wrap:anywhere}
+.provenance .counts{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin:.4rem 0 1rem;padding:0;list-style:none}
+.provenance .counts li{border:1px solid var(--line);padding:.35rem .55rem;min-width:0}
+.provenance .status-recognized{color:#7ae582}
+.provenance .status-different,.provenance .status-none,.provenance .status-extra{color:#e7d38a}
+.provenance .status-missing,.provenance .status-bad,.provenance .status-error{color:#ffb4a8}
+.provenance td.id,.provenance td.why{overflow-wrap:anywhere;word-break:break-all}
+@media(max-width:480px){
+  .provenance .row button{width:100%}
+}

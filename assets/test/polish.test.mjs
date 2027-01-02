@@ -69,7 +69,9 @@ test('homepage tile copy and shared cache buster', () => {
   assert.match(home, /Estimate one file or text\. Nothing is signed or broadcast\./);
   assert.match(home, /Estimate a batch of files\. Nothing is signed or broadcast\./);
   assert.match(home, /Check a collection file\. Preview ink rarity in the browser\./);
-  assert.match(home, /<span class="idx">05<\/span>/);
+  assert.match(home, /href="\/provenance\/"/);
+  assert.match(home, /<span class="name">Provenance checker<\/span>/);
+  assert.match(home, /<span class="idx">06<\/span>/);
   assert.match(home, /<span class="name">Preflight<\/span>/);
   assert.match(home, /href="\/preflight\/"/);
   assert.match(home, /Estimates Tag 17 properties size for a gallery before you inscribe\./);
@@ -92,7 +94,7 @@ test('homepage tile copy and shared cache buster', () => {
 });
 
 test('tool pages share the header and do not add a signet lab link', () => {
-  for (const path of ['lookup/index.html', 'estimate/index.html', 'plan/index.html', 'kit/index.html']) {
+  for (const path of ['lookup/index.html', 'provenance/index.html', 'estimate/index.html', 'plan/index.html', 'kit/index.html']) {
     const html = read(path);
     assert.match(html, /class="mark" href="\/"/, path);
     assert.match(html, /assets\/img\/lockup-header\.svg" alt="INK by HLT"/, path);

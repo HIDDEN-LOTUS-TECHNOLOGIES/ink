@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://ordinals.com; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Check whether inscription ids are recognized children of a parent on ordinals.com. Read only. Nothing is written to Bitcoin.">
+<link rel="canonical" href="https://ink.hiddenlotus.tech/provenance/">
+<meta property="og:image" content="https://ink.hiddenlotus.tech/og.png">
+<meta property="og:title" content="INK provenance checker">
+<meta property="og:description" content="Check whether inscription ids are recognized children of a parent on ordinals.com.">
+<meta property="og:url" content="https://ink.hiddenlotus.tech/provenance/">
+<meta name="twitter:card" content="summary_large_image">
+<title>INK provenance checker</title>
+<link rel="preload" href="/assets/fonts/ubuntu-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/ubuntu-mono-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/ink.css?v=e1">
+<link rel="stylesheet" href="/lookup/lookup.css?v=polish1">
+<link rel="stylesheet" href="provenance.css?v=3">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="wrap"><a class="mark" href="/"><img src="/assets/img/lockup-header.svg" alt="INK by HLT" width="80" height="34"></a><span class="sys">STATUS // ONLINE</span></header>
+<main id="content" class="wrap lookup provenance">
+  <section class="hero">
+    <p class="crumb"><a href="/">Home</a> / Provenance checker</p>
+    <h1 class="page-title">Provenance checker</h1>
+    <p class="lede">Paste a parent inscription and a list of children, or pick an INK collection. The page asks ordinals.com which children it recognizes, which it does not, and why. Nothing is written to Bitcoin.</p>
+  </section>
+
+  <p class="note">Provenance comes from ordinals.com's index. Unconfirmed reveals may not show yet. A Tag 3 parent only counts if the parent was spent in the child's reveal, and it cannot be added later. See <a href="https://docs.ordinals.com/inscriptions/provenance.html">ordinals.com provenance docs</a>.</p>
+
+  <label for="parentId">Parent inscription id</label>
+  <input id="parentId" name="parent" spellcheck="false" autocomplete="off" placeholder="64 hex characters, then i, then the index, or an ordinals.com URL">
+
+  <label for="collection">INK collection</label>
+  <select id="collection">
+    <option value="">Paste ids, or pick a collection</option>
+  </select>
+  <p class="note" id="collectionNote">The collection file fills the child list. Recognized children still come from ordinals.com, including children that are not in the local file.</p>
+
+  <label for="childIds">Child inscription ids</label>
+  <textarea id="childIds" spellcheck="false" placeholder="One id per line, or comma-separated. An ordinals.com URL is accepted."></textarea>
+
+  <label for="childFile">Or a text file of child ids</label>
+  <input id="childFile" type="file" accept=".txt,text/plain">
+
+  <p class="row">
+    <button type="button" id="go">Check provenance</button>
+    <button type="button" id="sampleFun">Try FUN! parent and children</button>
+    <button type="button" id="sampleOpium">Try an OPIUM item</button>
+    <button type="button" id="csv" disabled>Download CSV</button>
+  </p>
+
+  <p id="status" role="status"></p>
+  <div id="out"></div>
+  <noscript><p>This checker runs in the browser and needs JavaScript.</p></noscript>
+  <p class="help">Reads <code>/r/inscription</code>, <code>/r/children</code>, and <code>/r/parents</code> on ordinals.com. Collection ids come from this site's <code>/data</code> files. At most four ordinals.com requests run at once. The live child count is whatever <code>/r/children</code> returns.</p>
+</main>
+<footer class="wrap"><span>INK BY <a href="https://hiddenlotus.tech">HIDDEN LOTUS TECHNOLOGIES</a> · <a href="https://x.com/hiddenl0tus">@hiddenl0tus</a></span><span>Art renders live from <a href="https://ordinals.com">ordinals.com</a>. Collections belong to their creators.</span></footer>
+<script type="module" src="./provenance.js"></script>
+</body>
+</html>
