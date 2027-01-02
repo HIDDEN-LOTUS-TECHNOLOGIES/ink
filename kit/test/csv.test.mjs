@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { encodeKitTag5Choice, toHex } from '../cbor.js';
-import { csvToItems, generateMetadataCSV, itemsToCsv, itemsToMagicEden, parseMetadataCSV } from '../metadataCsv.js';
-import { normalizeCollection, sameItems } from '../convert.js';
+import { csvToItems, generateMetadataCSV, INK_CSV_V2_MARKER, itemsToCsv, itemsToMagicEden, parseMetadataCSV } from '../metadataCsv.js';
+import { normalizeCollection, sameItems, THUMB_KEYS } from '../convert.js';
 
 function load(name) {
   return JSON.parse(readFileSync(new URL(`../../data/${name}.json`, import.meta.url), 'utf8'));
@@ -94,7 +94,7 @@ test('a broken nested CREW cell makes the round-trip check report a mismatch', (
 
 test('fosterz CSV stays byte-identical to the flat-collection export', () => {
   const items = normalizeCollection(load('fosterz'));
-  assert.equal(itemsToCsv(items), fixture('fosterz-flat.csv'));
+  assert.equal(itemsToCsv(items), `${INK_CSV_V2_MARKER}\n${fixture('fosterz-flat.csv')}`);
 });
 
 function typedRoundTrip(traits) {
@@ -140,10 +140,133 @@ test('round-trip compare is type-aware', () => {
 
 test('kit page documents the trait CSV type prefixes', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /#ink-csv v2/);
   assert.match(html, /s:/);
   assert.match(html, /n:/);
   assert.match(html, /b:true/);
   assert.match(html, /null:/);
   assert.match(html, /JSON to CSV to JSON compares those types/);
   assert.match(html, /^<!doctype html>\n<html lang="en">\n<head>\n<meta http-equiv="Content-Security-Policy"/);
+});
+
+test('legacy CSV values that look like prefixes import unchanged', () => {
+  const id = `${'a'.repeat(64)}i0`;
+  const csv = `id,name,Hat,Flag\n${id},One,s:tar,b:true\n`;
+  const items = csvToItems(csv);
+  assert.equal(items[0].t.Hat, 's:tar');
+  assert.equal(items[0].t.Flag, 'b:true');
+  assert.equal(typeof items[0].t.Flag, 'string');
+});
+
+test('marked v2 CSV decodes type prefixes', () => {
+  const id = `${'a'.repeat(64)}i0`;
+  const csv = `${INK_CSV_V2_MARKER}\nid,name,Hat,Flag,Count,Note\n${id},One,s:tar,b:true,n:7,s:123\n`;
+  const items = csvToItems(csv);
+  assert.equal(items[0].t.Hat, 'tar');
+  assert.equal(items[0].t.Flag, true);
+  assert.equal(items[0].t.Count, 7);
+  assert.equal(items[0].t.Note, '123');
+});
+
+test('a leading-space prefix string round-trips exactly', () => {
+  const { items, csv, back } = typedRoundTrip({ Note: ' s:tar' });
+  assert.match(csv, /s: s:tar/);
+  assert.equal(back[0].t.Note, ' s:tar');
+  assert.equal(sameItems(items, back), true);
+});
+
+function baseCsvToItems(csv) {
+  const parseCSVLine = (line) => {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        if (inQuotes && line[i + 1] === '"') { current += '"'; i += 1; }
+        else inQuotes = !inQuotes;
+      } else if (char === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else current += char;
+    }
+    result.push(current.trim());
+    return result;
+  };
+  const parseTraitCell = (cell) => {
+    const text = String(cell ?? '');
+    const trimmed = text.trim();
+    const objectSyntax = trimmed.startsWith('{') && trimmed.endsWith('}');
+    const arraySyntax = trimmed.startsWith('[') && trimmed.endsWith(']');
+    if (!objectSyntax && !arraySyntax) return cell;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      return cell;
+    }
+    return cell;
+  };
+  const reserved = new Set(['id', 'name', 'n', 'score', ...THUMB_KEYS]);
+  const lines = String(csv || '').split(/\r?\n/).filter((line) => line.trim());
+  if (!lines.length) return [];
+  const header = parseCSVLine(lines[0]);
+  return lines.slice(1).map((line) => {
+    const cells = parseCSVLine(line);
+    const rec = {};
+    header.forEach((key, i) => { rec[key] = cells[i] ?? ''; });
+    const t = {};
+    for (const key of header) {
+      if (reserved.has(key.toLowerCase())) continue;
+      if (rec[key] !== '') t[key] = parseTraitCell(rec[key]);
+    }
+    const item = { id: rec.id || rec.ID || '', name: rec.name || rec.Name || '', t };
+    const n = rec.n ?? rec.N;
+    if (n !== '' && n != null) item.n = Number(n);
+    const score = rec.score ?? rec.Score;
+    if (score !== '' && score != null) item.score = Number(score);
+    for (const key of THUMB_KEYS) {
+      const headerKey = header.find((h) => h.toLowerCase() === key);
+      if (headerKey && rec[headerKey] !== '') item[key] = rec[headerKey];
+    }
+    return item;
+  });
+}
+
+function baseItemsToCsv(items) {
+  const csvCell = (value) => {
+    const s = String(value ?? '');
+    if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  };
+  const csvTraitValue = (value) => (value && typeof value === 'object' ? JSON.stringify(value) : value);
+  const keys = [];
+  const seen = new Set();
+  for (const item of items) {
+    for (const k of Object.keys(item.t || {})) {
+      if (!seen.has(k)) { seen.add(k); keys.push(k); }
+    }
+  }
+  const thumbKeys = THUMB_KEYS.filter((key) => items.some((item) => item[key] != null && item[key] !== ''));
+  const header = ['id', 'name', 'n', 'score', ...thumbKeys, ...keys.filter((key) => !thumbKeys.includes(key))];
+  const lines = [header.map(csvCell).join(',')];
+  for (const item of items) {
+    const row = [item.id || '', item.name || '', item.n ?? '', item.score ?? ''];
+    for (const k of thumbKeys) row.push(item[k] ?? '');
+    for (const k of keys) {
+      if (thumbKeys.includes(k)) continue;
+      row.push(item.t && k in item.t ? csvTraitValue(item.t[k]) : '');
+    }
+    lines.push(row.map(csvCell).join(','));
+  }
+  return lines.join('\n');
+}
+
+test('bundled data imports identically to base', () => {
+  for (const name of ['opium', 'fun', 'fosterz', 'orphanz', 'ordies', 'boardinals']) {
+    const items = normalizeCollection(load(name));
+    const unmarked = baseItemsToCsv(items);
+    assert.deepEqual(csvToItems(unmarked), baseCsvToItems(unmarked), name);
+  }
+  assert.deepEqual(csvToItems(fixture('fosterz-flat.csv')), baseCsvToItems(fixture('fosterz-flat.csv')));
 });

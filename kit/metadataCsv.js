@@ -102,15 +102,24 @@ function csvCell(value) {
   return s;
 }
 
-// Collection trait CSV type prefixes. Ordinary strings stay unprefixed so
-// flat collections keep the same bytes. A string that would otherwise read
-// as JSON, a number, true, false, null, or a prefix is written as s:<text>.
-// Numbers are n:<number>, booleans are b:true or b:false, and null is null:.
-// Nested objects and arrays stay JSON text.
+// New collection CSV starts with this marker. Files without it are parsed
+// the pre-prefix way: no s:/n:/b:/null: decoding.
+export const INK_CSV_V2_MARKER = '#ink-csv v2';
+
+// Collection trait CSV type prefixes, used only in marked v2 files.
+// Ordinary strings stay unprefixed. A string whose trimmed text would
+// otherwise read as JSON, a number, true, false, null, or a prefix is
+// written as s:<text>. Numbers are n:<number>, booleans are b:true or
+// b:false, and null is null:. Nested objects and arrays stay JSON text.
 const STRING_PREFIX = 's:';
 const NUMBER_PREFIX = 'n:';
 const BOOL_PREFIX = 'b:';
 const NULL_CELL = 'null:';
+
+export function csvHasV2Marker(csv) {
+  const first = String(csv || '').split(/\r?\n/).find((line) => line.trim());
+  return Boolean(first && first.trim() === INK_CSV_V2_MARKER);
+}
 
 function looksLikeJsonText(text) {
   const trimmed = String(text ?? '').trim();
@@ -119,12 +128,13 @@ function looksLikeJsonText(text) {
 }
 
 function looksLikeTypedLiteral(text) {
-  if (text.startsWith(STRING_PREFIX) || text.startsWith(NUMBER_PREFIX) || text.startsWith(BOOL_PREFIX) || text === NULL_CELL) {
+  const trimmed = String(text ?? '').trim();
+  if (trimmed.startsWith(STRING_PREFIX) || trimmed.startsWith(NUMBER_PREFIX) || trimmed.startsWith(BOOL_PREFIX) || trimmed === NULL_CELL) {
     return true;
   }
-  if (text === 'true' || text === 'false' || text === 'null') return true;
-  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(text)) return true;
-  return looksLikeJsonText(text);
+  if (trimmed === 'true' || trimmed === 'false' || trimmed === 'null') return true;
+  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(trimmed)) return true;
+  return looksLikeJsonText(trimmed);
 }
 
 function csvTraitValue(value) {
@@ -135,6 +145,21 @@ function csvTraitValue(value) {
   const text = String(value ?? '');
   if (looksLikeTypedLiteral(text)) return `${STRING_PREFIX}${text}`;
   return text;
+}
+
+function parseLegacyTraitCell(cell) {
+  const text = String(cell ?? '');
+  const trimmed = text.trim();
+  const objectSyntax = trimmed.startsWith('{') && trimmed.endsWith('}');
+  const arraySyntax = trimmed.startsWith('[') && trimmed.endsWith(']');
+  if (!objectSyntax && !arraySyntax) return cell;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object') return parsed;
+  } catch {
+    return cell;
+  }
+  return cell;
 }
 
 export function parseTraitCell(cell) {
@@ -149,17 +174,7 @@ export function parseTraitCell(cell) {
   }
   if (text === `${BOOL_PREFIX}true`) return true;
   if (text === `${BOOL_PREFIX}false`) return false;
-  const trimmed = text.trim();
-  const objectSyntax = trimmed.startsWith('{') && trimmed.endsWith('}');
-  const arraySyntax = trimmed.startsWith('[') && trimmed.endsWith(']');
-  if (!objectSyntax && !arraySyntax) return cell;
-  try {
-    const parsed = JSON.parse(trimmed);
-    if (parsed && typeof parsed === 'object') return parsed;
-  } catch {
-    return cell;
-  }
-  return cell;
+  return parseLegacyTraitCell(cell);
 }
 
 const RESERVED = new Set(['id', 'name', 'n', 'score', ...THUMB_KEYS]);
@@ -175,7 +190,7 @@ export function itemsToCsv(items) {
   }
   const thumbKeys = THUMB_KEYS.filter((key) => items.some((item) => item[key] != null && item[key] !== ''));
   const header = ['id', 'name', 'n', 'score', ...thumbKeys, ...keys.filter((key) => !thumbKeys.includes(key))];
-  const lines = [header.map(csvCell).join(',')];
+  const lines = [INK_CSV_V2_MARKER, header.map(csvCell).join(',')];
   for (const item of items) {
     const row = [item.id || '', item.name || '', item.n ?? '', item.score ?? ''];
     for (const k of thumbKeys) row.push(item[k] ?? '');
@@ -191,17 +206,21 @@ export function itemsToCsv(items) {
 export function csvToItems(csv) {
   const lines = String(csv || '').split(/\r?\n/).filter((line) => line.trim());
   if (!lines.length) return [];
-  const header = parseCSVLine(lines[0]);
+  const typed = lines[0].trim() === INK_CSV_V2_MARKER;
+  const body = typed ? lines.slice(1) : lines;
+  if (!body.length) return [];
+  const header = parseCSVLine(body[0]);
   const lower = header.map((h) => h.toLowerCase());
   if (!lower.includes('id')) throw new Error('CSV needs an id column.');
-  return lines.slice(1).map((line) => {
+  const parseCell = typed ? parseTraitCell : parseLegacyTraitCell;
+  return body.slice(1).map((line) => {
     const cells = parseCSVLine(line);
     const rec = {};
     header.forEach((key, i) => { rec[key] = cells[i] ?? ''; });
     const t = {};
     for (const key of header) {
       if (RESERVED.has(key.toLowerCase())) continue;
-      if (rec[key] !== '') t[key] = parseTraitCell(rec[key]);
+      if (rec[key] !== '') t[key] = parseCell(rec[key]);
     }
     const item = { id: rec.id || rec.ID || '', name: rec.name || rec.Name || '', t };
     const n = rec.n ?? rec.N;

@@ -6,7 +6,7 @@
 
 import { toIdList, toMagicEden, toUnisatInscriptions, toUnisatMeta } from './convert.js';
 import { inscriptionIdProblem, parseCanonicalInscriptionId } from './inscriptionId.js';
-import { parseTraitCell } from './metadataCsv.js';
+import { csvHasV2Marker, parseTraitCell } from './metadataCsv.js';
 import { MetadataValidator } from './metadataValidator.js';
 
 function acceptedId(value) {
@@ -392,7 +392,9 @@ function firstRowLooksLikeData(cells) {
 
 function parseTraitsCsv(text) {
   const delimiter = detectDelimiter(text);
-  const records = parseCsvRecords(text, delimiter);
+  const typed = csvHasV2Marker(text);
+  let records = parseCsvRecords(text, delimiter);
+  if (typed && records.length) records = records.slice(1);
   if (!records.length) return emptyTraits('Traits file is empty.');
   const header = records[0].map((cell) => cell.trim());
   const data = records.slice(1);
@@ -416,8 +418,11 @@ function parseTraitsCsv(text) {
     for (const col of traitCols) {
       const value = String(cells[col.i] ?? '').trim();
       if (value !== '') {
-        const decoded = parseTraitCell(value);
-        traits[col.name] = decoded !== null && typeof decoded === 'object' ? value : decoded;
+        if (!typed) traits[col.name] = value;
+        else {
+          const decoded = parseTraitCell(value);
+          traits[col.name] = decoded !== null && typeof decoded === 'object' ? value : decoded;
+        }
       }
     }
     const thumbs = {};
