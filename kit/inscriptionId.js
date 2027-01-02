@@ -27,3 +27,17 @@ export function inscriptionIdProblem(value) {
   if (/^[0-9a-f]{64}i[0-9]+$/.test(text)) return 'index does not fit in u32';
   return 'not an inscription id';
 }
+
+// ord InscriptionId::from_value: a 1–3 byte little-endian index whose last
+// byte is 0 is non-canonical. Index 0 is the empty slice. A 4-byte index
+// may keep trailing zeroes.
+export function decodeCanonicalIndexBytes(indexBytes, tagName) {
+  const bytes = indexBytes instanceof Uint8Array ? indexBytes : Uint8Array.from(indexBytes);
+  if (bytes.length > 4) throw new Error(`Invalid ${tagName} buffer: index too large`);
+  if (bytes.length >= 1 && bytes.length <= 3 && bytes[bytes.length - 1] === 0) {
+    throw new Error(`Invalid ${tagName} buffer: non-canonical inscription index (trailing zero byte)`);
+  }
+  const padded = new Uint8Array(4);
+  padded.set(bytes);
+  return new DataView(padded.buffer).getUint32(0, true);
+}

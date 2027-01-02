@@ -46,6 +46,14 @@ test('Tag 11 round-trips indexes 0, 1, 255, 256, and 65536', () => {
   }
 });
 
+test('Tag 11 accepts canonical indexes and rejects trailing-zero encodings', () => {
+  assert.equal(decodeDelegateTag11Hex(docsHex), docsId);
+  assert.equal(decodeDelegateTag11Hex(`${docsHex}01`), idWithIndex(1));
+  assert.equal(decodeDelegateTag11Hex(`${docsHex}0001`), idWithIndex(256));
+  assert.throws(() => decodeDelegateTag11Hex(`${docsHex}0100`), /non-canonical inscription index/);
+  assert.throws(() => decodeDelegateTag11Hex(`${docsHex}00`), /non-canonical inscription index/);
+});
+
 test('Tag 11 rejects a bad id, odd hex, a short buffer, and a long buffer', () => {
   assert.equal(isValidInscriptionId(docsId), true);
   assert.throws(() => encodeDelegateTag11('nope'), /Invalid delegate inscription ID/);

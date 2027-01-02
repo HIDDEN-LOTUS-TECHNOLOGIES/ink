@@ -2,7 +2,7 @@
 // Tag 3 encode/decode only. Inscription id checks live in inscriptionId.js.
 // The server createParentInscription call is not ported.
 
-import { isValidInscriptionId, parseCanonicalInscriptionId } from './inscriptionId.js';
+import { decodeCanonicalIndexBytes, isValidInscriptionId, parseCanonicalInscriptionId } from './inscriptionId.js';
 
 export { isValidInscriptionId };
 
@@ -43,10 +43,7 @@ export function decodeParentTag3(tag3) {
   const txidBytes = bytes.slice(0, 32);
   txidBytes.reverse();
   const txid = [...txidBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const indexBytes = bytes.slice(32);
-  const padded = new Uint8Array(4);
-  padded.set(indexBytes);
-  const index = new DataView(padded.buffer).getUint32(0, true);
+  const index = decodeCanonicalIndexBytes(bytes.slice(32), 'Tag 3');
   return `${txid}i${index}`;
 }
 

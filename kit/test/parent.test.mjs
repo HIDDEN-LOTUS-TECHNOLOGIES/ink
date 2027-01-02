@@ -38,3 +38,13 @@ test('encodes Tag 3 and decodes it back', () => {
   const withIndex = `${id.slice(0, -1)}2`;
   assert.equal(decodeParentTag3(encodeParentTag3(withIndex)), withIndex);
 });
+
+test('Tag 3 accepts canonical indexes and rejects trailing-zero encodings', () => {
+  const txid = id.slice(0, 64);
+  const txidHex = parentTag3Hex(id);
+  assert.equal(decodeParentTag3Hex(txidHex), `${txid}i0`);
+  assert.equal(decodeParentTag3Hex(`${txidHex}01`), `${txid}i1`);
+  assert.equal(decodeParentTag3Hex(`${txidHex}0001`), `${txid}i256`);
+  assert.throws(() => decodeParentTag3Hex(`${txidHex}0100`), /non-canonical inscription index/);
+  assert.throws(() => decodeParentTag3Hex(`${txidHex}00`), /non-canonical inscription index/);
+});
