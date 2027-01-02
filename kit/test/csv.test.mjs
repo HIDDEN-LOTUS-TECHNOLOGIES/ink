@@ -168,6 +168,26 @@ test('marked v2 CSV decodes type prefixes', () => {
   assert.equal(items[0].t.Note, '123');
 });
 
+test('padded comma and semicolon marker rows import as v2', () => {
+  const id = `${'a'.repeat(64)}i0`;
+  for (const marker of [`${INK_CSV_V2_MARKER},,,,,,,,`, `${INK_CSV_V2_MARKER};;;;`]) {
+    const csv = `${marker}\nid,name,Hat,Flag\n${id},One,s:tar,b:true\n`;
+    const items = csvToItems(csv);
+    assert.equal(items[0].t.Hat, 'tar', marker);
+    assert.equal(items[0].t.Flag, true, marker);
+  }
+  const bom = csvToItems(`\uFEFF${INK_CSV_V2_MARKER},,,\nid,name,Hat\n${id},One,s:tar\n`);
+  assert.equal(bom[0].t.Hat, 'tar');
+});
+
+test('an unsupported INK CSV version is rejected', () => {
+  const id = `${'a'.repeat(64)}i0`;
+  assert.throws(
+    () => csvToItems(`#ink-csv v3\nid,name,Hat\n${id},One,cap\n`),
+    /unsupported INK CSV version v3/,
+  );
+});
+
 test('a leading-space prefix string round-trips exactly', () => {
   const { items, csv, back } = typedRoundTrip({ Note: ' s:tar' });
   assert.match(csv, /s: s:tar/);

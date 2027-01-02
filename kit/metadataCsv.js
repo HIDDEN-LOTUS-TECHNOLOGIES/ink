@@ -116,9 +116,44 @@ const NUMBER_PREFIX = 'n:';
 const BOOL_PREFIX = 'b:';
 const NULL_CELL = 'null:';
 
+function stripBom(text) {
+  return String(text ?? '').replace(/^\uFEFF/, '');
+}
+
+function markerCells(line) {
+  const text = stripBom(line).trim();
+  if (text.includes(';') && !text.includes(',')) return text.split(';').map((cell) => cell.trim());
+  if (text.includes(',')) return text.split(',').map((cell) => stripBom(cell).trim());
+  return [text];
+}
+
+/** First-row INK CSV marker, including spreadsheet padding such as `#ink-csv v2,,,,,,,,`. */
+export function inspectInkCsvMarker(csv) {
+  const first = stripBom(csv).split(/\r?\n/).find((line) => line.trim());
+  if (!first) return null;
+  const cells = markerCells(first);
+  const token = stripBom(cells[0] || '').trim();
+  const match = token.match(/^#ink-csv v(.+)$/);
+  if (!match) return null;
+  if (cells.slice(1).some((cell) => cell !== '')) return null;
+  return { version: match[1], line: first };
+}
+
+export function unsupportedInkCsvVersionMessage(version) {
+  return `unsupported INK CSV version v${version}`;
+}
+
 export function csvHasV2Marker(csv) {
-  const first = String(csv || '').split(/\r?\n/).find((line) => line.trim());
-  return Boolean(first && first.trim() === INK_CSV_V2_MARKER);
+  const marker = inspectInkCsvMarker(csv);
+  return Boolean(marker && marker.version === '2');
+}
+
+export function assertSupportedInkCsvVersion(csv) {
+  const marker = inspectInkCsvMarker(csv);
+  if (marker && marker.version !== '2') {
+    throw new Error(unsupportedInkCsvVersionMessage(marker.version));
+  }
+  return marker;
 }
 
 function looksLikeJsonText(text) {
@@ -204,9 +239,11 @@ export function itemsToCsv(items) {
 }
 
 export function csvToItems(csv) {
-  const lines = String(csv || '').split(/\r?\n/).filter((line) => line.trim());
+  const text = stripBom(csv);
+  const marker = assertSupportedInkCsvVersion(text);
+  const lines = text.split(/\r?\n/).filter((line) => line.trim());
   if (!lines.length) return [];
-  const typed = lines[0].trim() === INK_CSV_V2_MARKER;
+  const typed = Boolean(marker && marker.version === '2');
   const body = typed ? lines.slice(1) : lines;
   if (!body.length) return [];
   const header = parseCSVLine(body[0]);
