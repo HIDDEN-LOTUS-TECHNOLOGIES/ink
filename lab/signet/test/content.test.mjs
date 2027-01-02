@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { assertBody, buildEnvelope, contentTypeForFile, createKey, POSTAGE, preparePlan, textBody } from '../src/inscribe.js';
+import { assertBody, buildEnvelope, contentTypeForFile, createKey, inscribeContentTypeForFile, POSTAGE, preparePlan, textBody } from '../src/inscribe.js';
 
 test('contentTypeForFile prefers a browser type when one is present', () => {
   assert.equal(contentTypeForFile('file.svg', 'image/svg+xml'), 'image/svg+xml');
@@ -69,6 +69,11 @@ test('wallet notes omit the shut-down Magic Eden wallet', () => {
 test('lab postage defaults to 10,000 sats and 546 is not that default', () => {
   assert.equal(POSTAGE, 10_000n);
   assert.notEqual(POSTAGE, 546n);
+});
+
+test('.txt files inscribe as text/plain;charset=utf-8', () => {
+  assert.equal(inscribeContentTypeForFile('note.txt', ''), 'text/plain;charset=utf-8');
+  assert.equal(inscribeContentTypeForFile('note.txt', 'text/plain'), 'text/plain;charset=utf-8');
 });
 
 test('buildEnvelope accepts the widened content types', () => {

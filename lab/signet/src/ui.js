@@ -1,10 +1,12 @@
 import { hex } from '@scure/base';
 import {
-  MAX_STANDARD_TX_WEIGHT, NETWORK_NAME,
-  assertFeeRate, assertSignetAddress, buildCommit, buildCommitPsbt, buildReveal, contentTypeForFile, createKey,
-  finalizeCommitPsbt, keyFromHex, planFromRecovery, preparePlan, recoveryFile, signetUrl, textBody,
-  utxoCreatedByInscription,
+  MAX_STANDARD_TX_WEIGHT, NETWORK_NAME, SAFE_STANDARD_TX_WEIGHT,
+  assertFeeRate, assertSignetAddress, buildCommitPsbt, buildReveal, createKey,
+  finalizeCommitPsbt, inscribeContentTypeForFile, keyFromHex, planFromRecovery, preparePlan,
+  recoveryFile, signCommitPsbt, signetUrl, textBody, utxoCreatedByInscription,
 } from './inscribe.js';
+import { parseMetadataInput, parseMetadataJsonFile } from './metadata.js';
+import { commitMismatches, decodePsbtOrTx, formatReview } from './review.js';
 import { createWallet } from '../wallet.js';
 
 const STORE = 'ink-signet-funding-v1';
@@ -15,9 +17,11 @@ let funding = null;
 let plan = null;
 let revealKey = null;
 let built = null;
-let downloaded = false;
+let pending = null;
 let mode = 'key';
 let destTouched = false;
+let commitBroadcast = false;
+let revealBroadcast = false;
 const wallet = createWallet();
 
 function log(msg) {
@@ -59,7 +63,7 @@ function contentFromForm() {
       reader.onerror = () => reject(new Error('Could not read the file.'));
       reader.onload = () => resolve({
         body: new Uint8Array(reader.result),
-        contentType: contentTypeForFile(file.name, file.type),
+        contentType: inscribeContentTypeForFile(file.name, file.type),
         label: file.name,
       });
       reader.readAsArrayBuffer(file);
@@ -79,6 +83,44 @@ function downloadJson(name, obj) {
   URL.revokeObjectURL(a.href);
 }
 
+function currentMetadata() {
+  return parseMetadataInput($('#metadata').value);
+}
+
+function showMetadataPreview() {
+  const box = $('#metadataPreview');
+  const warn = $('#metadataWarn');
+  const raw = $('#metadata').value.trim();
+  if (!raw) {
+    box.hidden = true;
+    warn.hidden = true;
+    box.textContent = '';
+    warn.textContent = '';
+    return;
+  }
+  try {
+    const meta = currentMetadata();
+    box.hidden = false;
+    box.textContent = [
+      `CBOR ${meta.hex}`,
+      `${meta.byteLength} bytes, ${meta.chunkCount} Tag 5 chunk${meta.chunkCount === 1 ? '' : 's'} of at most 520 bytes`,
+      'Decoded preview:',
+      meta.text || '(empty)',
+    ].join('\n');
+    if (meta.warnings.length) {
+      warn.hidden = false;
+      warn.textContent = meta.warnings.join(' ');
+    } else {
+      warn.hidden = true;
+      warn.textContent = '';
+    }
+  } catch (err) {
+    box.hidden = true;
+    warn.hidden = false;
+    warn.textContent = err.message || String(err);
+  }
+}
+
 async function fetchFees() {
   const url = signetUrl('/signet/api/v1/fees/recommended');
   const res = await fetch(url);
@@ -90,12 +132,26 @@ async function fetchFees() {
   $('#feeNote').textContent = `Prefilled from mempool.space signet (half hour ${rate} sat/vB).`;
 }
 
+function revealPlanText() {
+  const metaBytes = plan.metadata ? plan.metadata.length : 0;
+  return [
+    'Reveal plan',
+    `Destination ${plan.destination}`,
+    `Postage ${sats(plan.postage)}`,
+    `Reveal fee ${sats(plan.revealFee)}`,
+    `Metadata ${metaBytes} bytes`,
+    `Reveal weight ${plan.revealWeight}`,
+  ].join('\n');
+}
+
 async function onPrepare() {
   setBusy(true);
   log('');
   try {
     if (mode === 'wallet' && !wallet.connected()) throw new Error('Connect a signet wallet first.');
     const content = await contentFromForm();
+    const metadata = currentMetadata();
+    if (!metadata.ok) throw new Error(metadata.errors[0] || 'Metadata is invalid.');
     if (mode === 'wallet' && !destTouched) $('#dest').value = wallet.connected().ordinalsAddress;
     const dest = assertSignetAddress($('#dest').value);
     const feeRate = assertFeeRate($('#fee').value);
@@ -106,16 +162,29 @@ async function onPrepare() {
       revealPriv: revealKey.priv,
       dest,
       feeRate,
+      metadata: metadata.empty ? undefined : metadata.bytes,
     });
-    downloaded = false;
     built = null;
+    pending = null;
+    commitBroadcast = false;
+    revealBroadcast = false;
     $('#commitAddr').textContent = plan.commitAddress;
     $('#need').textContent = `Commit output ${sats(plan.commitValue)} (postage ${sats(plan.postage)} + reveal fee ${sats(plan.revealFee)}). You also need a commit fee, so fund more than that.`;
+    const weightNote = $('#weightNote');
+    if (plan.revealWeight > SAFE_STANDARD_TX_WEIGHT) {
+      weightNote.hidden = false;
+      weightNote.textContent = `Reveal weight is ${plan.revealWeight}. That is over the 390,000 safe line and under the 400,000 cap.`;
+    } else {
+      weightNote.hidden = true;
+      weightNote.textContent = '';
+    }
     $('#prepareBox').hidden = false;
+    $('#reviewBox').hidden = true;
     $('#buildBox').hidden = true;
     $('#broadcastBox').hidden = true;
-    $('#buildBtn').disabled = true;
-    log(`Envelope ready for ${content.label} (${content.body.length} bytes, ${content.contentType}). Download the recovery file before building the commit.`);
+    $('#broadcast').disabled = true;
+    const metaNote = metadata.empty ? 'no Tag 5 metadata' : `${metadata.byteLength} metadata bytes`;
+    log(`Envelope ready for ${content.label} (${content.body.length} bytes, ${content.contentType}, ${metaNote}). Review the commit before signing.`);
   } catch (err) {
     log(err.message || String(err));
   } finally {
@@ -127,9 +196,7 @@ function onDownload() {
   if (!plan) return;
   const fundingKey = mode === 'wallet' ? undefined : funding;
   downloadJson(`ink-signet-recovery-${plan.commitAddress.slice(0, 12)}.json`, recoveryFile(plan, fundingKey));
-  downloaded = true;
-  $('#buildBtn').disabled = false;
-  log('Recovery file downloaded. You can build the commit now.');
+  log('Recovery file downloaded. Contains the reveal private key. Anyone with it can spend the commit output.');
 }
 
 async function dropInscribed(utxos) {
@@ -164,8 +231,80 @@ async function dropInscribed(utxos) {
   return { kept, skipped };
 }
 
+async function loadUtxos(address) {
+  const res = await fetch(signetUrl(`/signet/api/address/${address}/utxo`));
+  if (!res.ok) throw new Error(`UTXO lookup failed (${res.status}).`);
+  return res.json();
+}
+
+function showReview(decoded, mismatches) {
+  $('#reviewCommit').textContent = formatReview(decoded, { title: 'Unsigned commit' });
+  $('#reviewPlan').textContent = revealPlanText();
+  const box = $('#reviewMismatch');
+  if (mismatches.length) {
+    box.hidden = false;
+    box.textContent = mismatches.join(' ');
+    $('#continueBtn').disabled = true;
+  } else {
+    box.hidden = true;
+    box.textContent = '';
+    $('#continueBtn').disabled = false;
+  }
+  $('#continueBtn').textContent = mode === 'wallet' ? 'Continue to wallet' : 'Sign commit';
+  $('#reviewBox').hidden = false;
+  $('#buildBox').hidden = true;
+  $('#broadcast').disabled = true;
+}
+
+async function onReview() {
+  if (!plan) return;
+  setBusy(true);
+  log('');
+  try {
+    let paymentAddress;
+    let paymentPubkey;
+    let utxos;
+    let skipped = 0;
+    if (mode === 'wallet') {
+      const session = wallet.connected();
+      if (!session) throw new Error('Connect a signet wallet first.');
+      paymentAddress = assertSignetAddress(session.paymentAddress);
+      paymentPubkey = session.paymentPubkey;
+      const fetched = await loadUtxos(paymentAddress);
+      ({ kept: utxos, skipped } = await dropInscribed(fetched));
+    } else {
+      paymentAddress = funding.address;
+      utxos = await loadUtxos(paymentAddress);
+    }
+    const psbt = buildCommitPsbt({
+      paymentAddress,
+      paymentPubkey,
+      utxos,
+      plan,
+    });
+    const decoded = decodePsbtOrTx(psbt.psbtBase64);
+    const mismatches = commitMismatches(decoded, plan, { changeAddress: paymentAddress });
+    pending = { psbt, decoded, skipped, paymentAddress };
+    showReview(decoded, mismatches);
+    const skippedNote = skipped ? ` Left ${skipped} inscribed output${skipped === 1 ? '' : 's'} unspent.` : '';
+    log(`Review the unsigned commit.${skippedNote}`);
+  } catch (err) {
+    log(err.message || String(err));
+  } finally {
+    setBusy(false);
+  }
+}
+
 function showBuilt(commit, reveal, extra) {
   built = { commit, reveal };
+  const signedCommit = decodePsbtOrTx(commit.tx);
+  const signedReveal = decodePsbtOrTx(reveal.tx);
+  const mismatches = commitMismatches(signedCommit, plan, { changeAddress: pending?.paymentAddress });
+  $('#signedCommit').textContent = formatReview(signedCommit, { title: 'Signed commit' });
+  $('#signedReveal').textContent = [
+    formatReview(signedReveal, { title: 'Signed reveal' }),
+    revealPlanText(),
+  ].join('\n');
   $('#commitHex').value = commit.hex;
   $('#revealHex').value = reveal.hex;
   $('#feeLine').textContent = [
@@ -174,55 +313,36 @@ function showBuilt(commit, reveal, extra) {
     `Postage ${sats(plan.postage)} to ${plan.destination}`,
     changeLine(commit.change),
     extra || '',
+    mismatches.length ? mismatches.join(' ') : '',
   ].filter(Boolean).join('\n');
   $('#buildBox').hidden = false;
+  $('#broadcast').disabled = mismatches.length > 0;
 }
 
-async function onBuildWallet() {
-  const session = wallet.connected();
-  if (!session) throw new Error('Connect a signet wallet first.');
-  assertSignetAddress(session.paymentAddress);
-  const res = await fetch(signetUrl(`/signet/api/address/${session.paymentAddress}/utxo`));
-  if (!res.ok) throw new Error(`UTXO lookup failed (${res.status}).`);
-  const utxos = await res.json();
-  const { kept, skipped } = await dropInscribed(utxos);
-  const psbt = buildCommitPsbt({
-    paymentAddress: session.paymentAddress,
-    paymentPubkey: session.paymentPubkey,
-    utxos: kept,
-    plan,
-  });
-  const inputsToSign = psbt.inputs.map((input, index) => ({
-    index,
-    address: session.paymentAddress,
-    publicKey: session.paymentPubkey,
-  }));
-  log('Waiting for the wallet to sign the commit. It will not broadcast.');
-  const signed = await wallet.signPsbt(psbt.psbtBase64, inputsToSign, { broadcast: false });
-  const commit = finalizeCommitPsbt(signed, plan);
-  const reveal = buildReveal({ plan, commitTxid: commit.txid, commitVout: 0, commitValue: plan.commitValue });
-  const skippedNote = skipped ? `Left ${skipped} inscribed output${skipped === 1 ? '' : 's'} unspent.` : '';
-  showBuilt(commit, reveal, skippedNote);
-  log('Wallet signed the commit. The page signed the reveal. Nothing has been broadcast yet.');
-}
-
-async function onBuild() {
-  if (!plan || !downloaded) return;
+async function onContinue() {
+  if (!plan || !pending) return;
   setBusy(true);
   log('');
   try {
+    let signed;
     if (mode === 'wallet') {
-      await onBuildWallet();
-      return;
+      const session = wallet.connected();
+      if (!session) throw new Error('Connect a signet wallet first.');
+      const inputsToSign = pending.psbt.inputs.map((input, index) => ({
+        index,
+        address: session.paymentAddress,
+        publicKey: session.paymentPubkey,
+      }));
+      log('Waiting for the wallet to sign the commit. It will not broadcast.');
+      signed = await wallet.signPsbt(pending.psbt.psbtBase64, inputsToSign, { broadcast: false });
+    } else {
+      signed = signCommitPsbt(pending.psbt.psbtBase64, funding.priv);
     }
-    const url = signetUrl(`/signet/api/address/${funding.address}/utxo`);
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`UTXO lookup failed (${res.status}).`);
-    const utxos = await res.json();
-    const commit = buildCommit({ funding, utxos, plan });
+    const commit = finalizeCommitPsbt(signed, plan);
     const reveal = buildReveal({ plan, commitTxid: commit.txid, commitVout: 0, commitValue: plan.commitValue });
-    showBuilt(commit, reveal);
-    log('Signed locally. Nothing has been broadcast yet.');
+    const skippedNote = pending.skipped ? `Left ${pending.skipped} inscribed output${pending.skipped === 1 ? '' : 's'} unspent.` : '';
+    showBuilt(commit, reveal, skippedNote);
+    log('Commit and reveal are signed. Review them, then broadcast. Nothing has been broadcast yet.');
   } catch (err) {
     log(err.message || String(err));
   } finally {
@@ -247,13 +367,16 @@ async function broadcast(raw) {
 }
 
 async function onBroadcast() {
-  if (!built) return;
+  if (!built || $('#broadcast').disabled) return;
   setBusy(true);
   try {
     const commitId = await broadcast(built.commit.hex);
+    commitBroadcast = true;
+    revealBroadcast = false;
     log('Commit is in the mempool. Waiting until it is visible, then broadcasting the reveal.');
     await waitSeen(commitId);
     const revealId = await broadcast(built.reveal.hex);
+    revealBroadcast = true;
     showResult(commitId, revealId);
     pollBoth(commitId, revealId);
   } catch (err) {
@@ -355,14 +478,32 @@ async function onRecover(ev) {
   }
 }
 
+async function onMetadataFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = parseMetadataJsonFile(text);
+    $('#metadata').value = text;
+    showMetadataPreview();
+    resetPlan();
+    log(`Loaded metadata JSON (${parsed.byteLength} CBOR bytes).`);
+  } catch (err) {
+    log(err.message || String(err));
+  }
+}
+
 function resetPlan() {
   plan = null;
   built = null;
-  downloaded = false;
+  pending = null;
+  revealKey = null;
   $('#prepareBox').hidden = true;
+  $('#reviewBox').hidden = true;
   $('#buildBox').hidden = true;
   $('#broadcastBox').hidden = true;
-  $('#buildBtn').disabled = true;
+  $('#broadcast').disabled = true;
 }
 
 function renderWallets() {
@@ -429,6 +570,13 @@ function setMode(next) {
   resetPlan();
 }
 
+window.addEventListener('beforeunload', (ev) => {
+  if (commitBroadcast && !revealBroadcast) {
+    ev.preventDefault();
+    ev.returnValue = 'The commit is broadcast and the reveal is not. Leaving now can strand the commit output.';
+  }
+});
+
 $('#modeKey').onclick = () => { setMode('key'); };
 $('#modeWallet').onclick = () => { setMode('wallet'); };
 $('#disconnect').onclick = async () => {
@@ -441,22 +589,25 @@ $('#disconnect').onclick = async () => {
 };
 
 $('#newKey').onclick = () => {
-  if (!confirm('Replace the throwaway signet key in this browser? Coins on the old address will not move with it.')) return;
+  if (!confirm('Replace the signet throwaway key in this browser? Coins on the old address will not move with it.')) return;
   funding = createKey();
   localStorage.setItem(STORE, funding.hex);
   $('#dest').value = funding.address;
   showFunding();
   resetPlan();
-  log('New throwaway signet key. Fund the new address. The old key is no longer stored here.');
+  log('New signet throwaway key. Fund the new address. The old key is no longer stored here.');
 };
 
 $('#prepare').onclick = () => { onPrepare(); };
 $('#download').onclick = () => { onDownload(); };
-$('#buildBtn').onclick = () => { onBuild(); };
+$('#reviewBtn').onclick = () => { onReview(); };
+$('#continueBtn').onclick = () => { onContinue(); };
 $('#broadcast').onclick = () => { onBroadcast(); };
 $('#recoverFile').addEventListener('change', onRecover);
 $('#file').addEventListener('change', resetPlan);
 $('#text').addEventListener('input', resetPlan);
+$('#metadata').addEventListener('input', () => { showMetadataPreview(); resetPlan(); });
+$('#metadataFile').addEventListener('change', onMetadataFile);
 $('#dest').addEventListener('input', () => { destTouched = true; });
 $('#dest').addEventListener('change', resetPlan);
 $('#fee').addEventListener('change', resetPlan);
