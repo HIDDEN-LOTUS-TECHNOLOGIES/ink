@@ -7,6 +7,7 @@ Disallow: /assets/test/
 Disallow: /estimate/test/
 Disallow: /kit/test/
 Disallow: /lookup/test/
+Disallow: /provenance/test/
 Disallow: /plan/test/
 Disallow: /preflight/test/
 Disallow: /batch/test/

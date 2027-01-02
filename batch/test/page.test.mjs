@@ -28,4 +28,7 @@ test('home and sitemap list the batch validator', () => {
   assert.match(home, /href="\/batch\/"/);
   assert.match(home, /Batch manifest validator/);
   assert.match(sitemap, /https:\/\/ink\.hiddenlotus\.tech\/batch\//);
+  assert.match(sitemap, /https:\/\/ink\.hiddenlotus\.tech\/preflight\//);
+  assert.match(home, /<span class="idx">07<\/span>/);
+  assert.match(home, /href="\/provenance\/"/);
 });

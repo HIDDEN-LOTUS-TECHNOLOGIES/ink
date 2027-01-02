@@ -14,7 +14,7 @@
 <main class="wrap lab">
   <p class="banner">Signet test only, coins have no value.</p>
   <h1>Signet inscribe</h1>
-  <p class="lede">Build a signet inscription with optional Tag 5 CBOR metadata. Review the decoded commit before any wallet prompt. The browser talks only to the public mempool.space signet API. Fund it with a throwaway key or a signet wallet. No mainnet.</p>
+  <p class="lede">Build a signet inscription with optional Tag 5 CBOR metadata and an optional Tag 11 delegate. Review the decoded commit before any wallet prompt. The browser talks only to the public mempool.space signet API. Fund it with a throwaway key or a signet wallet. No mainnet.</p>
 
   <h2>1. Funding</h2>
   <p>Use a throwaway key kept in this browser, or connect a signet wallet. The reveal is always signed by a one-time key that stays in memory on this page. The wallet only signs the commit, and it does not broadcast.</p>
@@ -61,6 +61,11 @@
   <input id="metadataFile" type="file" accept="application/json,.json">
   <pre id="metadataPreview" hidden></pre>
   <p id="metadataWarn" class="warn" hidden></p>
+
+  <h2>Delegate</h2>
+  <p>Optional Tag 11 delegate id. When it is set, the envelope includes Tag 11 and the body may be empty. Requests for the new inscription then return the delegate content. Leave this blank for a normal inscription.</p>
+  <label for="delegateId">Delegate id</label>
+  <input id="delegateId" autocomplete="off" spellcheck="false" placeholder="optional inscription id">
 
   <p><button type="button" id="prepare">Prepare inscription</button></p>
 

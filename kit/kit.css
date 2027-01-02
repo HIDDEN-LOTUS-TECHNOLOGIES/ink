@@ -10,8 +10,8 @@ body{text-transform:none}
 .kit button:disabled{opacity:.4;cursor:not-allowed}
 .kit .note{color:var(--mut);font-size:.85rem;max-width:42rem;margin:.2rem 0 .6rem;text-transform:none}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
-#cborOut,#parentOut,#roundOut,#tag5ValidateOut{white-space:pre-wrap;overflow-wrap:anywhere;background:#111;border:1px solid var(--line);padding:.7rem;overflow:auto}
-#roundOut:empty,#cborOut:empty,#parentOut:empty,#status:empty,#tiers:empty,#dist:empty,#issues:empty,#tag5ValidateOut:empty{display:none}
+#cborOut,#parentOut,#roundOut,#tag5ValidateOut,#delegateOut{white-space:pre-wrap;overflow-wrap:anywhere;background:#111;border:1px solid var(--line);padding:.7rem;overflow:auto}
+#roundOut:empty,#cborOut:empty,#parentOut:empty,#status:empty,#tiers:empty,#dist:empty,#issues:empty,#tag5ValidateOut:empty,#delegateOut:empty{display:none}
 .kit fieldset.shape{border:1px solid var(--line);max-width:min(42rem,100%);min-width:0;margin:.8rem 0 .4rem;padding:.55rem .8rem .7rem}
 .kit fieldset.shape legend{color:var(--mut);font-size:.85rem;padding:0 .25rem}
 .kit .choice,.kit .check{display:flex;align-items:center;gap:.55rem;max-width:42rem;margin:.35rem 0;color:var(--txt);font-size:.95rem}

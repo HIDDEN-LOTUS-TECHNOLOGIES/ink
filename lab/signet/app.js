@@ -13720,6 +13720,49 @@ function validateTag5(input) {
   };
 }
 
+// ../../kit/inscriptionId.js
+var MAX_INSCRIPTION_INDEX = 4294967295;
+function parseCanonicalInscriptionId(value) {
+  const text = String(value ?? "").trim().toLowerCase();
+  const match2 = text.match(/^([0-9a-f]{64})i(0|[1-9][0-9]*)$/);
+  if (!match2) return null;
+  if (match2[2].length > 10) return null;
+  const index = Number(match2[2]);
+  if (!Number.isSafeInteger(index) || index > MAX_INSCRIPTION_INDEX) return null;
+  return { txid: match2[1], index, id: `${match2[1]}i${index}` };
+}
+function isValidInscriptionId(id) {
+  return parseCanonicalInscriptionId(id) != null;
+}
+
+// ../../kit/delegateInscription.js
+function parseInscriptionId(inscriptionId) {
+  return parseCanonicalInscriptionId(inscriptionId);
+}
+function encodeIndexLittleEndian(index) {
+  if (!Number.isSafeInteger(index) || index < 0 || index > 4294967295) {
+    throw new Error(`Inscription index does not fit in u32: ${index}`);
+  }
+  if (index === 0) return new Uint8Array(0);
+  const buffer = new Uint8Array(4);
+  new DataView(buffer.buffer).setUint32(0, index, true);
+  let last = 3;
+  while (last > 0 && buffer[last] === 0) last -= 1;
+  return buffer.slice(0, last + 1);
+}
+function encodeDelegateTag11(inscriptionId) {
+  const parsed = parseInscriptionId(inscriptionId);
+  if (!parsed) throw new Error(`Invalid delegate inscription ID: ${inscriptionId}`);
+  const txid = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) txid[i] = Number.parseInt(parsed.txid.slice(i * 2, i * 2 + 2), 16);
+  txid.reverse();
+  const index = encodeIndexLittleEndian(parsed.index);
+  const out = new Uint8Array(txid.length + index.length);
+  out.set(txid, 0);
+  out.set(index, txid.length);
+  return out;
+}
+
 // src/contentType.js
 var EXT_MIME = {
   txt: "text/plain",
@@ -13752,9 +13795,9 @@ function inscribeContentTypeForFile(filename, browserType) {
   if (ext === "txt") return "text/plain;charset=utf-8";
   return contentTypeForFile(filename, browserType);
 }
-function assertBody(body) {
+function assertBody(body, { allowEmpty = false } = {}) {
   if (!(body instanceof Uint8Array)) throw new Error("Content must be bytes.");
-  if (!body.length) throw new Error("Content is empty.");
+  if (!body.length && !allowEmpty) throw new Error("Content is empty.");
   return body;
 }
 
@@ -13837,8 +13880,18 @@ function metadataBytes(metadata) {
   if (metadata instanceof Uint8Array) return metadata.length ? metadata : null;
   throw new Error("Metadata must be CBOR bytes.");
 }
-function inscriptionTags(contentType, metadata) {
-  const tags = { contentType };
+function normalizeDelegateId(delegate) {
+  if (delegate == null) return "";
+  const text = String(delegate).trim();
+  if (!text) return "";
+  if (!isValidInscriptionId(text)) throw new Error("That is not a delegate inscription id.");
+  return parseInscriptionId(text).id;
+}
+function inscriptionTags(contentType, metadata, delegate) {
+  const tags = {};
+  if (contentType) tags.contentType = contentType;
+  const id = normalizeDelegateId(delegate);
+  if (id) tags.delegate = id;
   const bytes = metadataBytes(metadata);
   if (!bytes) return tags;
   tags.unknown = tag5Chunks(bytes).map((chunk) => [Uint8Array.of(5), Uint8Array.from(chunk)]);
@@ -13848,29 +13901,59 @@ function metadataFromScript(script) {
   const extracted = extractTag5Chunks(script);
   return extracted.metadata && extracted.metadata.length ? extracted.metadata : null;
 }
-function assertMetadataRoundTrip(leaf, metadata) {
+function delegateFromParsed(parsed) {
+  const got = parsed && parsed[0] && parsed[0].tags ? parsed[0].tags.delegate : "";
+  return got ? String(got) : "";
+}
+function assertMetadataRoundTrip(leaf, metadata, delegate) {
   const expected = metadataBytes(metadata);
   const parsed = parseInscriptions(Script.decode(leaf.script), true);
   if (!parsed || !parsed.length) throw new Error("Envelope did not parse.");
   const got = metadataFromScript(leaf.script);
   if (!expected) {
     if (got) throw new Error("Envelope carried Tag 5 metadata that was not requested.");
+  } else if (!got || !sameBytes(got, expected)) {
+    throw new Error("Tag 5 metadata did not round-trip.");
+  }
+  const want = normalizeDelegateId(delegate);
+  const have = delegateFromParsed(parsed);
+  if (!want) {
+    if (have) throw new Error("Envelope carried Tag 11 that was not requested.");
     return parsed;
   }
-  if (!got || !sameBytes(got, expected)) throw new Error("Tag 5 metadata did not round-trip.");
+  if (have !== want) throw new Error("Tag 11 delegate did not round-trip.");
+  const encoded = encodeDelegateTag11(want);
+  const script = leaf.script;
+  let found = false;
+  for (let i = 0; i < script.length - encoded.length; i++) {
+    if (script[i] !== encoded[0]) continue;
+    let match2 = true;
+    for (let j = 1; j < encoded.length; j++) {
+      if (script[i + j] !== encoded[j]) {
+        match2 = false;
+        break;
+      }
+    }
+    if (match2) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) throw new Error("Tag 11 bytes were not in the envelope.");
   return parsed;
 }
-function buildEnvelope({ body, contentType, revealPriv, metadata }) {
-  assertBody(body);
-  const type = String(contentType || "application/octet-stream");
+function buildEnvelope({ body, contentType, revealPriv, metadata, delegate }) {
+  const id = normalizeDelegateId(delegate);
+  assertBody(body, { allowEmpty: Boolean(id) });
+  const type = body.length || !id ? String(contentType || "application/octet-stream") : String(contentType || "");
   if (type.length > 128) throw new Error("Content type is too long.");
   const meta = metadataBytes(metadata);
-  const inscription = { tags: inscriptionTags(type, meta), body };
+  const inscription = { tags: inscriptionTags(type, meta, id), body };
   const leaf = p2tr_ord_reveal(pubSchnorr(revealPriv), [inscription]);
-  assertMetadataRoundTrip(leaf, meta);
+  assertMetadataRoundTrip(leaf, meta, id);
   const payment = p2tr(void 0, leaf, NET, true, customScripts());
   assertSignetAddress(payment.address);
-  return { inscription, leaf, payment, contentType: type, metadata: meta };
+  return { inscription, leaf, payment, contentType: type, metadata: meta, delegate: id };
 }
 function buildRevealTx({ payment, revealPriv, commitTxid, commitVout, commitValue, dest, postage }) {
   const tx = new Transaction({ customScripts: customScripts() });
@@ -13886,10 +13969,10 @@ function buildRevealTx({ payment, revealPriv, commitTxid, commitVout, commitValu
   tx.finalize();
   return tx;
 }
-function preparePlan({ body, contentType, revealPriv, dest, feeRate, metadata }) {
+function preparePlan({ body, contentType, revealPriv, dest, feeRate, metadata, delegate }) {
   const destination = assertSignetAddress(dest);
   const rate = assertFeeRate(feeRate);
-  const env = buildEnvelope({ body, contentType, revealPriv, metadata });
+  const env = buildEnvelope({ body, contentType, revealPriv, metadata, delegate });
   const probe = buildRevealTx({
     payment: env.payment,
     revealPriv,
@@ -13911,6 +13994,7 @@ function preparePlan({ body, contentType, revealPriv, dest, feeRate, metadata })
     contentType: env.contentType,
     body,
     metadata: env.metadata,
+    delegate: env.delegate,
     revealPriv,
     payment: env.payment,
     revealScript: env.leaf.script,
@@ -13945,6 +14029,12 @@ function buildReveal({ plan: plan2, commitTxid, commitVout = 0, commitValue }) {
     throw new Error("Reveal witness Tag 5 metadata did not round-trip.");
   }
   if (!expected && got) throw new Error("Reveal witness carried unexpected Tag 5 metadata.");
+  const wantDelegate = normalizeDelegateId(plan2.delegate);
+  const haveDelegate = parsed[0] && parsed[0].tags && parsed[0].tags.delegate ? String(parsed[0].tags.delegate) : "";
+  if (wantDelegate && haveDelegate !== wantDelegate) {
+    throw new Error("Reveal witness Tag 11 delegate did not round-trip.");
+  }
+  if (!wantDelegate && haveDelegate) throw new Error("Reveal witness carried unexpected Tag 11.");
   return {
     tx,
     hex: hex.encode(raw),
@@ -13972,6 +14062,7 @@ function recoveryFile(plan2, funding2) {
     commitValue: Number(plan2.commitValue)
   };
   if (plan2.metadata && plan2.metadata.length) file.metadataHex = hex.encode(plan2.metadata);
+  if (plan2.delegate) file.delegateId = plan2.delegate;
   if (funding2?.wif && funding2?.hex) {
     file.fundingKeyWif = funding2.wif;
     file.fundingKeyHex = funding2.hex;
@@ -13983,7 +14074,8 @@ function planFromRecovery(file) {
   const reveal = keyFromHex(file.keyHex);
   if (reveal.wif !== file.keyWif) throw new Error("Recovery WIF does not match the hex key.");
   const body = hex.decode(file.bodyHex || "");
-  assertBody(body);
+  const delegate = file.delegateId ? String(file.delegateId).trim() : "";
+  assertBody(body, { allowEmpty: Boolean(delegate) });
   const metadata = file.metadataHex ? hex.decode(String(file.metadataHex).trim()) : void 0;
   const plan2 = preparePlan({
     body,
@@ -13991,7 +14083,8 @@ function planFromRecovery(file) {
     revealPriv: reveal.priv,
     dest: file.destination,
     feeRate: file.feeRate,
-    metadata
+    metadata,
+    delegate
   });
   if (plan2.commitAddress !== file.commitAddress) throw new Error("Commit address does not match this key and content.");
   if (hex.encode(plan2.revealScript) !== String(file.revealScript || "").toLowerCase()) {
@@ -23146,6 +23239,9 @@ function showFunding() {
     a.href = url2.toString();
   }
 }
+function currentDelegate() {
+  return String($("#delegateId").value || "").trim();
+}
 function contentFromForm() {
   const file = $("#file").files && $("#file").files[0];
   if (file) {
@@ -23162,7 +23258,12 @@ function contentFromForm() {
     });
   }
   const text = $("#text").value;
-  if (!text) throw new Error("Choose a file or type some text.");
+  if (!text) {
+    if (currentDelegate()) {
+      return Promise.resolve({ body: new Uint8Array(), contentType: "", label: "empty delegate body" });
+    }
+    throw new Error("Choose a file or type some text.");
+  }
   return Promise.resolve({ body: textBody(text), contentType: "text/plain;charset=utf-8", label: "typed text" });
 }
 function downloadJson(name, obj) {
@@ -23227,6 +23328,7 @@ function revealPlanText() {
     `Postage ${sats(plan.postage)}`,
     `Reveal fee ${sats(plan.revealFee)}`,
     `Metadata ${metaBytes} bytes`,
+    `Delegate ${plan.delegate || "(none)"}`,
     `Reveal weight ${plan.revealWeight}`
   ].join("\n");
 }
@@ -23235,6 +23337,7 @@ async function onPrepare() {
   log("");
   try {
     if (mode === "wallet" && !wallet.connected()) throw new Error("Connect a signet wallet first.");
+    const delegate = currentDelegate();
     const content = await contentFromForm();
     const metadata = currentMetadata();
     if (!metadata.ok) throw new Error(metadata.errors[0] || "Metadata is invalid.");
@@ -23248,7 +23351,8 @@ async function onPrepare() {
       revealPriv: revealKey.priv,
       dest,
       feeRate,
-      metadata: metadata.empty ? void 0 : metadata.bytes
+      metadata: metadata.empty ? void 0 : metadata.bytes,
+      delegate
     });
     built = null;
     pending = null;
@@ -23270,7 +23374,8 @@ async function onPrepare() {
     $("#broadcastBox").hidden = true;
     $("#broadcast").disabled = true;
     const metaNote = metadata.empty ? "no Tag 5 metadata" : `${metadata.byteLength} metadata bytes`;
-    log(`Envelope ready for ${content.label} (${content.body.length} bytes, ${content.contentType}, ${metaNote}). Review the commit before signing.`);
+    const delegateNote = plan.delegate ? `delegate ${plan.delegate}` : "no Tag 11 delegate";
+    log(`Envelope ready for ${content.label} (${content.body.length} bytes, ${content.contentType || "no content type"}, ${metaNote}, ${delegateNote}). Review the commit before signing.`);
   } catch (err) {
     log(err.message || String(err));
   } finally {
@@ -23684,6 +23789,7 @@ $("#metadata").addEventListener("input", () => {
   resetPlan();
 });
 $("#metadataFile").addEventListener("change", onMetadataFile);
+$("#delegateId").addEventListener("input", resetPlan);
 $("#dest").addEventListener("input", () => {
   destTouched = true;
 });
