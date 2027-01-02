@@ -7,6 +7,21 @@ import {
   resultStatusMessage,
 } from './check.js';
 
+export function createClickLock() {
+  let locked = false;
+  return {
+    acquire() {
+      if (locked) return false;
+      locked = true;
+      return true;
+    },
+    release() {
+      locked = false;
+    },
+    get locked() { return locked; },
+  };
+}
+
 export function createProvenanceSession(options = {}) {
   const limiter = options.limiter ?? createLimiter(options.maxInFlight ?? MAX_IN_FLIGHT);
   let controller = null;
@@ -37,6 +52,7 @@ export function createProvenanceSession(options = {}) {
         limiter,
         signal,
         sleep: options.sleep,
+        random: options.random,
         onProgress: (progress) => {
           if (mine !== generation) return;
           options.onProgress?.(progress);

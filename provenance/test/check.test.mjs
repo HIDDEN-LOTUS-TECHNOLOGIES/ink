@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import { parseCanonicalInscriptionId } from '../../kit/inscriptionId.js';
 import { childrenUrl, inscriptionUrl, parentsUrl } from '../../lookup/ordinals.js';
 import {
@@ -17,8 +17,9 @@ import {
   parseRetryAfter,
   resultStatusMessage,
   resultsToCsv,
+  retryWaitMs,
 } from '../check.js';
-import { createProvenanceSession } from '../session.js';
+import { createClickLock, createProvenanceSession } from '../session.js';
 
 const parent = 'b1ef66c2d1a047cbaa6260b74daac43813924378fe08ef8545da4cb79e8fcf00i0';
 const child1 = 'ab924ff229beca227bf40221faf492a20b5e2ee4f084524c84a5f98b80fe527fi0';
@@ -323,6 +324,9 @@ test('parses Retry-After seconds and HTTP dates, capped at 60s', () => {
   assert.equal(parseRetryAfter('Sat, 02 Jan 2027 07:00:05 GMT', now), 5000);
   assert.equal(parseRetryAfter('Sat, 02 Jan 2027 08:00:00 GMT', now), 60_000);
   assert.equal(parseRetryAfter(''), 0);
+  assert.equal(retryWaitMs('', { random: () => 0 }), 2000);
+  assert.equal(retryWaitMs('nope', { random: () => 0 }), 2000);
+  assert.ok(retryWaitMs(null, { random: () => 0.999 }) >= 2000);
 });
 
 test('429 plus Retry-After pauses, retries once, then stops with an error status', async () => {
@@ -359,6 +363,48 @@ test('429 plus Retry-After pauses, retries once, then stops with an error status
   assert.match(status.message, /failed or were skipped/);
   assert.doesNotMatch(status.message, /^Checked \d+ supplied ids against/);
   assert.equal(calls.filter((url) => url === inscriptionUrl(child1)).length, 2);
+});
+
+test('a 429 with no readable Retry-After waits at least 2s before the single retry', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    let childHits = 0;
+    const routes = {
+      [inscriptionUrl(parent)]: jsonResponse(readFixture('fun-parent-inscription.json')),
+      [childrenUrl(parent, 0)]: jsonResponse({ ids: [child1], more: false, page: 0 }),
+      [inscriptionUrl(child1)]: () => {
+        childHits += 1;
+        return response('slow down', 429);
+      },
+      [parentsUrl(child1, 0)]: jsonResponse(readFixture('fun-child-1-parents.json')),
+    };
+    const { fetchImpl } = mockFetch(routes);
+    const pending = checkProvenance(
+      { parent, childrenText: child1 },
+      { fetch: fetchImpl, limiter: createLimiter(1), random: () => 0 },
+    );
+
+    for (let i = 0; i < 40 && childHits < 1; i += 1) await Promise.resolve();
+    assert.equal(childHits, 1);
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+
+    mock.timers.tick(1999);
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    assert.equal(childHits, 1);
+
+    mock.timers.tick(1);
+    for (let i = 0; i < 40 && childHits < 2; i += 1) await Promise.resolve();
+    assert.equal(childHits, 2);
+
+    const result = await pending;
+    assert.equal(result.stopped, true);
+    const status = resultStatusMessage(result);
+    assert.equal(status.error, true);
+    assert.match(status.message, /failed or were skipped/);
+    assert.doesNotMatch(status.message, /^Checked \d+ supplied ids against/);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('a collection pick sends no more than the default cap', async () => {
@@ -408,6 +454,28 @@ test('three quick sample runs stay at 4 concurrent requests and never overlap th
   assert.ok(mocked.peak <= 4, `peak ${mocked.peak}`);
   assert.equal(mocked.duplicateInFlight, false);
   assert.ok(limiter.peak <= 4, `limiter peak ${limiter.peak}`);
+});
+
+test('three synchronous Try clicks start one run and fetch no duplicate URLs', async () => {
+  const lock = createClickLock();
+  const routes = {
+    [inscriptionUrl(parent)]: jsonResponse(readFixture('fun-parent-inscription.json')),
+    [childrenUrl(parent, 0)]: jsonResponse({ ids: [child1], more: false, page: 0 }),
+    [inscriptionUrl(child1)]: jsonResponse(readFixture('fun-child-1-inscription.json')),
+    [parentsUrl(child1, 0)]: jsonResponse(readFixture('fun-child-1-parents.json')),
+  };
+  const mocked = mockFetch(routes, { delay: 15 });
+  const session = createProvenanceSession({ fetch: mocked.fetchImpl, limiter: createLimiter(4) });
+  const clicks = [];
+  for (let i = 0; i < 3; i += 1) {
+    if (!lock.acquire()) continue;
+    clicks.push(session.run({ parent, childrenText: child1 }));
+  }
+  assert.equal(clicks.length, 1);
+  await clicks[0];
+  lock.release();
+  assert.equal(mocked.duplicateInFlight, false);
+  assert.equal(new Set(mocked.calls).size, mocked.calls.length);
 });
 
 test('provenance page keeps CSP first, role=status, and no wallet code', () => {

@@ -15,6 +15,8 @@ export const PAGE_CAP = 200;
 export const MAX_IN_FLIGHT = 4;
 export const COLLECTION_CHECK_CAP = 20;
 export const RETRY_AFTER_CAP_MS = 60_000;
+export const DEFAULT_RETRY_AFTER_MS = 2000;
+export const RETRY_JITTER_MS = 250;
 export const PROVENANCE_DOCS = 'https://docs.ordinals.com/inscriptions/provenance.html';
 
 export const STATUS = {
@@ -101,6 +103,13 @@ export function parseRetryAfter(value, now = Date.now()) {
   return Math.min(RETRY_AFTER_CAP_MS, Math.max(0, date - now));
 }
 
+export function retryWaitMs(value, { now = Date.now(), random = Math.random } = {}) {
+  const parsed = parseRetryAfter(value, now);
+  if (parsed > 0) return parsed;
+  const jitter = Math.floor(Math.max(0, Math.min(1, Number(random()) || 0)) * RETRY_JITTER_MS);
+  return DEFAULT_RETRY_AFTER_MS + jitter;
+}
+
 export function createLimiter(max = MAX_IN_FLIGHT) {
   let active = 0;
   let peak = 0;
@@ -171,6 +180,7 @@ export function createRequestGate(options = {}) {
     waitUntilOpen,
     pause,
     stop,
+    random: options.random ?? Math.random,
     get stopped() { return stopped; },
     get resumed() { return resumed; },
     get stopReason() { return stopReason; },
@@ -223,7 +233,7 @@ export async function fetchJson(fetchImpl, url, label, options = {}) {
   let status = Number(res?.status) || 0;
   if (isRateLimit(status)) {
     if (!gate) throw fail(`ordinals.com returned ${status} for ${label}.`, 'rate-limit');
-    await gate.pause(parseRetryAfter(headerValue(res, 'Retry-After')));
+    await gate.pause(retryWaitMs(headerValue(res, 'Retry-After'), { random: gate.random }));
     if (gate.stopped) throw fail(gate.stopReason, 'rate-limit');
     await gate.waitUntilOpen();
     res = await once();
@@ -442,10 +452,11 @@ export async function checkProvenance(input, options = {}) {
   const signal = options.signal;
   const gate = options.gate ?? createRequestGate({
     sleep: options.sleep,
+    random: options.random,
     onPause: (ms) => {
       onProgress({
         phase: 'pause',
-        message: ms ? `ordinals.com asked to wait ${Math.ceil(ms / 1000)}s. Pausing new lookups.` : 'ordinals.com asked to wait. Pausing new lookups.',
+        message: `ordinals.com asked to wait ${Math.ceil(ms / 1000)}s. Pausing new lookups.`,
       });
     },
   });

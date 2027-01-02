@@ -7,7 +7,7 @@ import {
   parsePastedId,
   resultsToCsv,
 } from './check.js';
-import { createProvenanceSession } from './session.js';
+import { createClickLock, createProvenanceSession } from './session.js';
 
 const FUN_PARENT = 'b1ef66c2d1a047cbaa6260b74daac43813924378fe08ef8545da4cb79e8fcf00i0';
 const FUN_CHILD = 'ab924ff229beca227bf40221faf492a20b5e2ee4f084524c84a5f98b80fe527fi0';
@@ -15,6 +15,7 @@ const OPIUM_ITEM = '847e537a98138652ecc7121b87fd13a1c057bcb38812bbf4c885a3e10dc0
 
 const $ = (s) => document.querySelector(s);
 const limiter = createLimiter(4);
+const clickLock = createClickLock();
 const session = createProvenanceSession({
   limiter,
   onProgress: (progress) => {
@@ -209,6 +210,8 @@ async function runCheck() {
   const childrenText = $('#childIds').value;
   if (!parsePastedId(parent)) {
     setStatus('That is not a parent inscription id. Use 64 hex characters, i, and an index with no leading zeros, or an ordinals.com URL.', true);
+    clickLock.release();
+    setRunButtons(false);
     return;
   }
   setStatus('Checking provenance…', false);
@@ -229,6 +232,7 @@ async function runCheck() {
     setStatus(message, true);
   } finally {
     if (!session.active) {
+      clickLock.release();
       setRunButtons(false);
       document.body.removeAttribute('aria-busy');
       syncCheckAll();
@@ -236,7 +240,10 @@ async function runCheck() {
   }
 }
 
-$('#go').addEventListener('click', () => { runCheck(); });
+$('#go').addEventListener('click', () => {
+  if (!clickLock.acquire()) return;
+  runCheck();
+});
 
 $('#csv').addEventListener('click', () => {
   if (!lastResult) return;
@@ -261,8 +268,12 @@ $('#collection').addEventListener('change', async () => {
 });
 
 $('#checkAll').addEventListener('click', async () => {
+  if (!clickLock.acquire()) return;
   const slug = $('#collection').value;
-  if (!slug || !collectionIds.length) return;
+  if (!slug || !collectionIds.length) {
+    clickLock.release();
+    return;
+  }
   $('#childIds').value = collectionIds.join('\n');
   $('#collectionNote').textContent = `Checking all ${collectionIds.length} ids from the INK ${collectionName} file. The live child count still comes from ordinals.com.`;
   runCheck();
@@ -284,7 +295,8 @@ $('#childFile').addEventListener('change', async () => {
 });
 
 $('#sampleFun').addEventListener('click', async () => {
-  if (session.active) return;
+  if (!clickLock.acquire()) return;
+  setRunButtons(true);
   $('#parentId').value = FUN_PARENT;
   $('#collection').value = 'fun';
   try {
@@ -298,7 +310,8 @@ $('#sampleFun').addEventListener('click', async () => {
 });
 
 $('#sampleOpium').addEventListener('click', () => {
-  if (session.active) return;
+  if (!clickLock.acquire()) return;
+  setRunButtons(true);
   $('#parentId').value = FUN_PARENT;
   $('#collection').value = '';
   collectionIds = [];
