@@ -102,6 +102,26 @@ function csvCell(value) {
   return s;
 }
 
+function csvTraitValue(value) {
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  return value;
+}
+
+function parseTraitCell(cell) {
+  const text = String(cell ?? '');
+  const trimmed = text.trim();
+  const objectSyntax = trimmed.startsWith('{') && trimmed.endsWith('}');
+  const arraySyntax = trimmed.startsWith('[') && trimmed.endsWith(']');
+  if (!objectSyntax && !arraySyntax) return cell;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object') return parsed;
+  } catch {
+    return cell;
+  }
+  return cell;
+}
+
 const RESERVED = new Set(['id', 'name', 'n', 'score', ...THUMB_KEYS]);
 
 /** Collection items to a trait CSV and back. Used for the Kit round trip. */
@@ -121,7 +141,7 @@ export function itemsToCsv(items) {
     for (const k of thumbKeys) row.push(item[k] ?? '');
     for (const k of keys) {
       if (thumbKeys.includes(k)) continue;
-      row.push(item.t && k in item.t ? item.t[k] : '');
+      row.push(item.t && k in item.t ? csvTraitValue(item.t[k]) : '');
     }
     lines.push(row.map(csvCell).join(','));
   }
@@ -141,7 +161,7 @@ export function csvToItems(csv) {
     const t = {};
     for (const key of header) {
       if (RESERVED.has(key.toLowerCase())) continue;
-      if (rec[key] !== '') t[key] = rec[key];
+      if (rec[key] !== '') t[key] = parseTraitCell(rec[key]);
     }
     const item = { id: rec.id || rec.ID || '', name: rec.name || rec.Name || '', t };
     const n = rec.n ?? rec.N;
