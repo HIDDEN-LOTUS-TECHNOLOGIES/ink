@@ -102,13 +102,53 @@ function csvCell(value) {
   return s;
 }
 
-function csvTraitValue(value) {
-  if (value && typeof value === 'object') return JSON.stringify(value);
-  return value;
+// Collection trait CSV type prefixes. Ordinary strings stay unprefixed so
+// flat collections keep the same bytes. A string that would otherwise read
+// as JSON, a number, true, false, null, or a prefix is written as s:<text>.
+// Numbers are n:<number>, booleans are b:true or b:false, and null is null:.
+// Nested objects and arrays stay JSON text.
+const STRING_PREFIX = 's:';
+const NUMBER_PREFIX = 'n:';
+const BOOL_PREFIX = 'b:';
+const NULL_CELL = 'null:';
+
+function looksLikeJsonText(text) {
+  const trimmed = String(text ?? '').trim();
+  return (trimmed.startsWith('{') && trimmed.endsWith('}'))
+    || (trimmed.startsWith('[') && trimmed.endsWith(']'));
 }
 
-function parseTraitCell(cell) {
+function looksLikeTypedLiteral(text) {
+  if (text.startsWith(STRING_PREFIX) || text.startsWith(NUMBER_PREFIX) || text.startsWith(BOOL_PREFIX) || text === NULL_CELL) {
+    return true;
+  }
+  if (text === 'true' || text === 'false' || text === 'null') return true;
+  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(text)) return true;
+  return looksLikeJsonText(text);
+}
+
+function csvTraitValue(value) {
+  if (value === null) return NULL_CELL;
+  if (typeof value === 'boolean') return `${BOOL_PREFIX}${value}`;
+  if (typeof value === 'number' && Number.isFinite(value)) return `${NUMBER_PREFIX}${value}`;
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  const text = String(value ?? '');
+  if (looksLikeTypedLiteral(text)) return `${STRING_PREFIX}${text}`;
+  return text;
+}
+
+export function parseTraitCell(cell) {
   const text = String(cell ?? '');
+  if (text.startsWith(STRING_PREFIX)) return text.slice(STRING_PREFIX.length);
+  if (text === NULL_CELL) return null;
+  if (text.startsWith(NUMBER_PREFIX)) {
+    const raw = text.slice(NUMBER_PREFIX.length);
+    const n = Number(raw);
+    if (raw !== '' && Number.isFinite(n) && String(n) === raw) return n;
+    return text;
+  }
+  if (text === `${BOOL_PREFIX}true`) return true;
+  if (text === `${BOOL_PREFIX}false`) return false;
   const trimmed = text.trim();
   const objectSyntax = trimmed.startsWith('{') && trimmed.endsWith('}');
   const arraySyntax = trimmed.startsWith('[') && trimmed.endsWith(']');

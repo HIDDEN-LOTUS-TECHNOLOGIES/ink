@@ -6,6 +6,7 @@
 
 import { toIdList, toMagicEden, toUnisatInscriptions, toUnisatMeta } from './convert.js';
 import { inscriptionIdProblem, parseCanonicalInscriptionId } from './inscriptionId.js';
+import { parseTraitCell } from './metadataCsv.js';
 import { MetadataValidator } from './metadataValidator.js';
 
 function acceptedId(value) {
@@ -414,7 +415,10 @@ function parseTraitsCsv(text) {
     const traits = {};
     for (const col of traitCols) {
       const value = String(cells[col.i] ?? '').trim();
-      if (value !== '') traits[col.name] = value;
+      if (value !== '') {
+        const decoded = parseTraitCell(value);
+        traits[col.name] = decoded !== null && typeof decoded === 'object' ? value : decoded;
+      }
     }
     const thumbs = {};
     for (const col of thumbCols) {

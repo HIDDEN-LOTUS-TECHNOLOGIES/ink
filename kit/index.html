@@ -48,6 +48,7 @@
     <button type="button" id="toMeta" disabled>UniSat meta.json</button>
   </p>
   <p class="note">Slug must match the folder name. Submission happens at unisat.io/submit. This page submits nothing. <a href="/kit/merge/">Merge IDs + traits</a> pairs an ids file with a traits file.</p>
+  <p class="note">Trait CSV keeps types with prefixes. Ordinary strings stay as written. A string that looks like JSON, a number, true, false, null, or a prefix is written as <code>s:</code> plus the text, so <code>{}</code>, <code>[1]</code>, <code>123</code>, and <code>true</code> stay strings. Numbers are <code>n:</code> plus the number, booleans are <code>b:true</code> or <code>b:false</code>, and null is <code>null:</code>. Nested objects and arrays stay JSON. JSON to CSV to JSON compares those types.</p>
   <p id="status" role="status"></p>
   <p id="roundOut" aria-live="polite"></p>
   <h2>Validation</h2>

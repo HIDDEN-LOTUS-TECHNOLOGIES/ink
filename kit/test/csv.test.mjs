@@ -96,3 +96,54 @@ test('fosterz CSV stays byte-identical to the flat-collection export', () => {
   const items = normalizeCollection(load('fosterz'));
   assert.equal(itemsToCsv(items), fixture('fosterz-flat.csv'));
 });
+
+function typedRoundTrip(traits) {
+  const items = normalizeCollection([
+    { n: 1, name: 'Typed', id: `${'a'.repeat(64)}i0`, t: traits, score: 1 },
+  ]);
+  const csv = itemsToCsv(items);
+  const back = csvToItems(csv);
+  return { items, csv, back };
+}
+
+test('JSON-looking strings round-trip as strings', () => {
+  for (const value of ['{}', '[1]', '123', 'true']) {
+    const { items, csv, back } = typedRoundTrip({ Note: value });
+    assert.equal(typeof back[0].t.Note, 'string', value);
+    assert.equal(back[0].t.Note, value);
+    assert.equal(sameItems(items, back), true, value);
+    assert.match(csv, new RegExp(`s:${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  }
+});
+
+test('nested objects round-trip as objects', () => {
+  const crew = { ASSISTANCE: ['A', 'B'], MAKEUP: { lead: 'C' } };
+  const { items, back } = typedRoundTrip({ CREW: crew, MODELS: 100, OK: true, EMPTY: null });
+  assert.deepEqual(back[0].t.CREW, crew);
+  assert.equal(back[0].t.MODELS, 100);
+  assert.equal(back[0].t.OK, true);
+  assert.equal(back[0].t.EMPTY, null);
+  assert.equal(sameItems(items, back), true);
+});
+
+test('round-trip compare is type-aware', () => {
+  const id = `${'a'.repeat(64)}i0`;
+  const asString = normalizeCollection([{ n: 1, name: 'One', id, t: { Note: '123' } }]);
+  const asNumber = normalizeCollection([{ n: 1, name: 'One', id, t: { Note: 123 } }]);
+  const asObject = normalizeCollection([{ n: 1, name: 'One', id, t: { Note: {} } }]);
+  const asJsonString = normalizeCollection([{ n: 1, name: 'One', id, t: { Note: '{}' } }]);
+  assert.equal(sameItems(asString, asNumber), false);
+  assert.equal(sameItems(asObject, asJsonString), false);
+  assert.equal(sameItems(asString, csvToItems(itemsToCsv(asString))), true);
+  assert.equal(sameItems(asNumber, csvToItems(itemsToCsv(asNumber))), true);
+});
+
+test('kit page documents the trait CSV type prefixes', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /s:/);
+  assert.match(html, /n:/);
+  assert.match(html, /b:true/);
+  assert.match(html, /null:/);
+  assert.match(html, /JSON to CSV to JSON compares those types/);
+  assert.match(html, /^<!doctype html>\n<html lang="en">\n<head>\n<meta http-equiv="Content-Security-Policy"/);
+});
