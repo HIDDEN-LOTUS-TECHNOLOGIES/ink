@@ -58,6 +58,24 @@ test('header and footer padding beat .wrap, and Load more honors hidden', () => 
   assert.doesNotMatch(css, /calc\(88vh - 36rem\)/);
 });
 
+test('FUN supply wording names the on-chain total and the indexed count', () => {
+  const collections = JSON.parse(read('data/collections.json'));
+  const fun = collections.find((row) => row.slug === 'fun');
+  const items = JSON.parse(read('data/fun.json'));
+  const home = read('assets/ink.js');
+  assert.equal(fun.supply, 101);
+  assert.equal(fun.onchainSupply, 1000);
+  assert.equal(items.length, 101);
+  assert.match(fun.blurb, /1,000 photos on-chain/);
+  assert.match(fun.blurb, /INK indexes the parent plus FUN! #1 through #100/);
+  assert.match(home, /on-chain · INK indexes/);
+  assert.match(home, /c\.onchainSupply/);
+  for (const row of collections) {
+    if (row.slug === 'fun') continue;
+    assert.equal(row.onchainSupply, undefined, row.slug);
+  }
+});
+
 test('homepage tile copy and shared cache buster', () => {
   const home = read('index.html');
   const collection = read('c.html');
@@ -78,9 +96,9 @@ test('homepage tile copy and shared cache buster', () => {
   assert.doesNotMatch(home + collection, /favicon\.svg/);
   assert.match(home, /href="favicon-16\.png"/);
   assert.match(home, /ink\.css\?v=e1/);
-  assert.match(home, /ink\.js\?v=polish2/);
+  assert.match(home, /ink\.js\?v=polish3/);
   assert.match(collection, /ink\.css\?v=e1/);
-  assert.match(collection, /ink\.js\?v=polish2/);
+  assert.match(collection, /ink\.js\?v=polish3/);
   assert.doesNotMatch(home + collection, /\/lab\/signet\//);
   assert.doesNotMatch(collection, /\/preflight\//);
   assert.match(home, /class="skip" href="#content"/);
