@@ -20,7 +20,7 @@
 <link rel="preload" href="/assets/fonts/ubuntu-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/ubuntu-mono-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/ink.css?v=e1">
-<link rel="stylesheet" href="kit.css?v=polish1">
+<link rel="stylesheet" href="kit.css?v=tag5">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -56,7 +56,7 @@
 
   <h2>Rarity</h2>
   <div id="tiers"></div>
-  <div class="tablewrap">
+  <div class="tablewrap" tabindex="0" aria-label="Rarity table">
     <table>
       <thead><tr><th data-k="rank">Rank</th><th data-k="score">Score</th><th data-k="tier">Tier</th><th data-k="n">#</th><th data-k="name">Name</th><th>Traits</th></tr></thead>
       <tbody id="table"></tbody>
@@ -67,11 +67,27 @@
   <h2>Tag 5 CBOR</h2>
   <label for="cborPick">Item</label>
   <select id="cborPick"></select>
+  <fieldset class="shape">
+    <legend>Metadata shape</legend>
+    <label class="choice" for="tag5ShapeMap"><input id="tag5ShapeMap" type="radio" name="tag5Shape" value="map" checked> On-chain map</label>
+    <label class="choice" for="tag5ShapeAttr"><input id="tag5ShapeAttr" type="radio" name="tag5Shape" value="attributes"> OpenSea attributes</label>
+  </fieldset>
+  <label class="check" for="tag5IncludeName"><input id="tag5IncludeName" type="checkbox"> Include name</label>
+  <p class="note">On-chain map writes trait names to values, matching FUN! Tag 5. OpenSea attributes keeps { name, attributes }. Numbers stay integers when the source value round-trips exactly. Each Tag 5 push is at most 520 bytes.</p>
   <p class="row">
     <button type="button" id="cborShow">Show metadata hex</button>
     <button type="button" id="cborAll">Download id to hex</button>
   </p>
   <div id="cborOut" aria-live="polite"></div>
+
+  <h2>Validate Tag 5</h2>
+  <p class="note">Paste Tag 5 CBOR hex, or a reveal script hex. A script is scanned for the OP_FALSE OP_IF "ord" envelope, and Tag 5 pushes are concatenated in order. Everything stays in this browser.</p>
+  <label for="tag5Hex">Tag 5 hex or reveal script hex</label>
+  <textarea id="tag5Hex" spellcheck="false" autocomplete="off"></textarea>
+  <p class="row">
+    <button type="button" id="tag5Validate">Validate Tag 5</button>
+  </p>
+  <div id="tag5ValidateOut" aria-live="polite"></div>
 
   <h2>Tag 3 parent</h2>
   <p class="note">The parent must be spent as an input of the reveal, or ord does not treat this inscription as its child. A gallery does not imply provenance. Anyone can list any inscription in a gallery.</p>

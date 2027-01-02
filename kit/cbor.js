@@ -183,16 +183,71 @@ export class CBORGenerator {
   }
 }
 
+// True when `name` already carries this item's ` #n` as its own token, including
+// a suffix such as " (Parent)". ` #1` does not match inside ` #10`.
+export function nameHasItemNumber(name, n) {
+  if (n == null || n === '') return false;
+  const token = ` #${n}`;
+  const text = String(name ?? '');
+  let from = 0;
+  while (from <= text.length) {
+    const at = text.indexOf(token, from);
+    if (at < 0) return false;
+    const next = text[at + token.length];
+    if (next === undefined || next < '0' || next > '9') return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+// Inscribed OpenSea name. Keep the item name when it already includes this
+// item's number; otherwise strip a trailing " #digits" and append ` #n`.
+export function kitTag5Name(item) {
+  const raw = String(item?.name ?? '');
+  if (nameHasItemNumber(raw, item?.n)) return raw;
+  const collectionName = raw.replace(/ #\d+$/, '') || 'Collection';
+  return `${collectionName} #${item?.n}`;
+}
+
 // Show metadata hex in kit/kit.js. The inscribed object is
 // { name: "<collection> #<n>", attributes: [{ trait_type, value }] }.
-// collectionName is the item name with a trailing " #123" removed.
 export function kitTag5Metadata(item) {
-  const collectionName = String(item?.name ?? '').replace(/ #\d+$/, '') || 'Collection';
   const traits = Object.entries(item?.t || {}).map(([trait_type, value]) => ({
     trait_type,
     value: String(value),
   }));
-  return new CBORGenerator({ collectionName }).generateMetadata(item?.n, traits);
+  return { name: kitTag5Name(item), attributes: traits };
+}
+
+function onChainTraitValue(value) {
+  if (value === null || typeof value === 'boolean') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    if (Number.isInteger(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER) return value;
+    return value;
+  }
+  if (typeof value === 'string' && /^-?(?:0|[1-9]\d*)$/.test(value)) {
+    const n = Number(value);
+    if (Number.isSafeInteger(n) && String(n) === value) return n;
+  }
+  return value;
+}
+
+// On-chain Tag 5 map: trait name to value, in the item's trait order.
+// Numbers stay integers when the source is a number or an integer string
+// that round-trips exactly. Booleans and null are kept. `name` is omitted
+// unless includeName is set.
+export function kitTag5OnChainMap(item, { includeName = false } = {}) {
+  const out = {};
+  if (includeName) out.name = kitTag5Name(item);
+  for (const [key, value] of Object.entries(item?.t || {})) {
+    out[key] = onChainTraitValue(value);
+  }
+  return out;
+}
+
+export function kitTag5Value(item, options = {}) {
+  if (options.shape === 'attributes') return kitTag5Metadata(item);
+  return kitTag5OnChainMap(item, options);
 }
 
 export function kitTag5ScriptBytes(item) {
@@ -202,6 +257,34 @@ export function kitTag5ScriptBytes(item) {
 export function encodeKitTag5(item) {
   // encodeCBOR only encodes the object it is given. Config is not read.
   return new CBORGenerator({}).encodeCBOR(kitTag5Metadata(item));
+}
+
+export function encodeKitTag5Choice(item, options = {}) {
+  if (options.shape === 'attributes') return encodeKitTag5(item);
+  return encodeCbor(kitTag5OnChainMap(item, options));
+}
+
+export function tag5Chunks(bytes) {
+  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const chunks = [];
+  for (let i = 0; i < src.length; i += CHUNK) chunks.push(src.subarray(i, i + CHUNK));
+  return chunks;
+}
+
+export function tag5Plan(bytes) {
+  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  return {
+    bytes: src,
+    chunks: tag5Chunks(src),
+    byteLength: src.length,
+    scriptBytes: chunkedTagScriptBytes(src.length),
+    addedVbytes: estimateAddedVbytes(src.length),
+  };
+}
+
+/** CBOR bytes for `value`, plus the 520-byte Tag 5 chunk plan. */
+export function buildTag5(value) {
+  return tag5Plan(encodeCbor(value));
 }
 
 export const cborUtils = {

@@ -1,5 +1,6 @@
 import { rankByScore, standardScores, tierCounts, tierFor } from '../assets/rarity.js';
-import { CBORGenerator, encodeKitTag5, estimateAddedVbytes, toHex } from './cbor.js';
+import { encodeKitTag5, encodeKitTag5Choice, tag5Plan, toHex } from './cbor.js';
+import { formatTag5Validation, validateTag5 } from './tag5Validator.js';
 import { csvToItems, itemsToCsv, parseMetadataCSV } from './metadataCsv.js';
 import { MetadataValidator } from './metadataValidator.js';
 import { isGammaOnChain, isInkItem, itemLabel, normalizeCollection, partitionByInscriptionId, sameItems, toIdList, toMagicEden, toUnisatInscriptions, toUnisatMeta } from './convert.js';
@@ -206,23 +207,52 @@ document.querySelectorAll('th[data-k]').forEach((th) => {
   });
 });
 
+function tag5Options() {
+  const shape = document.querySelector('input[name="tag5Shape"]:checked')?.value === 'attributes' ? 'attributes' : 'map';
+  return { shape, includeName: Boolean($('#tag5IncludeName')?.checked) };
+}
+
+function tag5BytesForItem(item) {
+  const options = tag5Options();
+  if (options.shape === 'attributes') return encodeKitTag5(item);
+  return encodeKitTag5Choice(item, options);
+}
+
+function formatChunkPlan(bytes) {
+  const plan = tag5Plan(bytes);
+  const lines = [
+    toHex(plan.bytes),
+    `${plan.byteLength} bytes, ${plan.scriptBytes} script bytes, about ${plan.addedVbytes} added vbytes.`,
+    `${plan.chunks.length} Tag 5 chunk${plan.chunks.length === 1 ? '' : 's'}. Each chunk is at most 520 bytes and is preceded by its own tag 5 push.`,
+  ];
+  plan.chunks.forEach((chunk, index) => {
+    lines.push(`Chunk ${index + 1} of ${plan.chunks.length} (${chunk.length} bytes)`);
+    lines.push('OP_PUSH 05');
+    lines.push(`OP_PUSH ${toHex(chunk)}`);
+  });
+  return lines.join('\n');
+}
+
 $('#cborShow').addEventListener('click', () => {
   const n = Number($('#cborPick').value);
   const item = rankedRows().find((r) => r.n === n);
   if (!item) return;
-  const bytes = encodeKitTag5(item);
-  $('#cborOut').textContent = `${toHex(bytes)}\n${bytes.length} bytes, about ${estimateAddedVbytes(bytes.length)} added vbytes.`;
+  const bytes = tag5BytesForItem(item);
+  $('#cborOut').textContent = formatChunkPlan(bytes);
 });
 
 $('#cborAll').addEventListener('click', () => {
   if (!items.length) return;
   const map = {};
   for (const item of rankedRows()) {
-    const gen = new CBORGenerator({ collectionName: 'Collection' });
-    const traits = Object.entries(item.t || {}).map(([trait_type, value]) => ({ trait_type, value: String(value) }));
-    map[item.id || String(item.n)] = toHex(gen.encodeCBOR(gen.generateMetadata(item.n, traits)));
+    map[item.id || String(item.n)] = toHex(tag5BytesForItem(item));
   }
   download('cbor-tag5.json', JSON.stringify(map), 'application/json');
+});
+
+$('#tag5Validate').addEventListener('click', () => {
+  const result = validateTag5($('#tag5Hex').value);
+  $('#tag5ValidateOut').textContent = formatTag5Validation(result);
 });
 
 $('#parentEncode').addEventListener('click', () => {
