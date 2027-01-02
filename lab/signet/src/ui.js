@@ -54,6 +54,10 @@ function showFunding() {
   }
 }
 
+function currentDelegate() {
+  return String($('#delegateId').value || '').trim();
+}
+
 function contentFromForm() {
   const file = $('#file').files && $('#file').files[0];
   if (file) {
@@ -70,7 +74,13 @@ function contentFromForm() {
     });
   }
   const text = $('#text').value;
-  if (!text) throw new Error('Choose a file or type some text.');
+  if (!text) {
+    // docs.ordinals.com/inscriptions/delegate.html: with Tag 11 the body may be empty.
+    if (currentDelegate()) {
+      return Promise.resolve({ body: new Uint8Array(), contentType: '', label: 'empty delegate body' });
+    }
+    throw new Error('Choose a file or type some text.');
+  }
   return Promise.resolve({ body: textBody(text), contentType: 'text/plain;charset=utf-8', label: 'typed text' });
 }
 
@@ -140,6 +150,7 @@ function revealPlanText() {
     `Postage ${sats(plan.postage)}`,
     `Reveal fee ${sats(plan.revealFee)}`,
     `Metadata ${metaBytes} bytes`,
+    `Delegate ${plan.delegate || '(none)'}`,
     `Reveal weight ${plan.revealWeight}`,
   ].join('\n');
 }
@@ -149,6 +160,7 @@ async function onPrepare() {
   log('');
   try {
     if (mode === 'wallet' && !wallet.connected()) throw new Error('Connect a signet wallet first.');
+    const delegate = currentDelegate();
     const content = await contentFromForm();
     const metadata = currentMetadata();
     if (!metadata.ok) throw new Error(metadata.errors[0] || 'Metadata is invalid.');
@@ -163,6 +175,7 @@ async function onPrepare() {
       dest,
       feeRate,
       metadata: metadata.empty ? undefined : metadata.bytes,
+      delegate,
     });
     built = null;
     pending = null;
@@ -184,7 +197,8 @@ async function onPrepare() {
     $('#broadcastBox').hidden = true;
     $('#broadcast').disabled = true;
     const metaNote = metadata.empty ? 'no Tag 5 metadata' : `${metadata.byteLength} metadata bytes`;
-    log(`Envelope ready for ${content.label} (${content.body.length} bytes, ${content.contentType}, ${metaNote}). Review the commit before signing.`);
+    const delegateNote = plan.delegate ? `delegate ${plan.delegate}` : 'no Tag 11 delegate';
+    log(`Envelope ready for ${content.label} (${content.body.length} bytes, ${content.contentType || 'no content type'}, ${metaNote}, ${delegateNote}). Review the commit before signing.`);
   } catch (err) {
     log(err.message || String(err));
   } finally {
@@ -608,6 +622,7 @@ $('#file').addEventListener('change', resetPlan);
 $('#text').addEventListener('input', resetPlan);
 $('#metadata').addEventListener('input', () => { showMetadataPreview(); resetPlan(); });
 $('#metadataFile').addEventListener('change', onMetadataFile);
+$('#delegateId').addEventListener('input', resetPlan);
 $('#dest').addEventListener('input', () => { destTouched = true; });
 $('#dest').addEventListener('change', resetPlan);
 $('#fee').addEventListener('change', resetPlan);

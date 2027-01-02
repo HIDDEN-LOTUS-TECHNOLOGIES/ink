@@ -5,6 +5,7 @@ import * as ordinals from 'micro-ordinals';
 import { hex, utf8 } from '@scure/base';
 import { tag5Chunks } from '../../../kit/cbor.js';
 import { extractTag5Chunks } from '../../../kit/tag5Validator.js';
+import { encodeDelegateTag11, isValidInscriptionId, parseInscriptionId } from '../../../kit/delegateInscription.js';
 import { assertBody, contentTypeForFile, inscribeContentTypeForFile } from './contentType.js';
 
 export { assertBody, contentTypeForFile, inscribeContentTypeForFile };
@@ -106,11 +107,23 @@ function metadataBytes(metadata) {
   throw new Error('Metadata must be CBOR bytes.');
 }
 
+export function normalizeDelegateId(delegate) {
+  if (delegate == null) return '';
+  const text = String(delegate).trim();
+  if (!text) return '';
+  if (!isValidInscriptionId(text)) throw new Error('That is not a delegate inscription id.');
+  return parseInscriptionId(text).id;
+}
+
 // micro-ordinals 0.4.0 CBOR-encodes tags.metadata. Passing raw bytes would wrap
 // them as a CBOR byte string. Tag 5 is written as the kit-encoded bytes, split
 // into 520-byte pushes, so the on-chain payload matches the kit encoder.
-function inscriptionTags(contentType, metadata) {
-  const tags = { contentType };
+// docs.ordinals.com/inscriptions/delegate.html: tag 11 carries the serialized delegate id.
+function inscriptionTags(contentType, metadata, delegate) {
+  const tags = {};
+  if (contentType) tags.contentType = contentType;
+  const id = normalizeDelegateId(delegate);
+  if (id) tags.delegate = id;
   const bytes = metadataBytes(metadata);
   if (!bytes) return tags;
   tags.unknown = tag5Chunks(bytes).map((chunk) => [Uint8Array.of(5), Uint8Array.from(chunk)]);
@@ -122,30 +135,57 @@ function metadataFromScript(script) {
   return extracted.metadata && extracted.metadata.length ? extracted.metadata : null;
 }
 
-function assertMetadataRoundTrip(leaf, metadata) {
+function delegateFromParsed(parsed) {
+  const got = parsed && parsed[0] && parsed[0].tags ? parsed[0].tags.delegate : '';
+  return got ? String(got) : '';
+}
+
+function assertMetadataRoundTrip(leaf, metadata, delegate) {
   const expected = metadataBytes(metadata);
   const parsed = ordinals.parseInscriptions(btc.Script.decode(leaf.script), true);
   if (!parsed || !parsed.length) throw new Error('Envelope did not parse.');
   const got = metadataFromScript(leaf.script);
   if (!expected) {
     if (got) throw new Error('Envelope carried Tag 5 metadata that was not requested.');
+  } else if (!got || !sameBytes(got, expected)) {
+    throw new Error('Tag 5 metadata did not round-trip.');
+  }
+  const want = normalizeDelegateId(delegate);
+  const have = delegateFromParsed(parsed);
+  if (!want) {
+    if (have) throw new Error('Envelope carried Tag 11 that was not requested.');
     return parsed;
   }
-  if (!got || !sameBytes(got, expected)) throw new Error('Tag 5 metadata did not round-trip.');
+  if (have !== want) throw new Error('Tag 11 delegate did not round-trip.');
+  const encoded = encodeDelegateTag11(want);
+  const script = leaf.script;
+  let found = false;
+  for (let i = 0; i < script.length - encoded.length; i++) {
+    if (script[i] !== encoded[0]) continue;
+    let match = true;
+    for (let j = 1; j < encoded.length; j++) {
+      if (script[i + j] !== encoded[j]) { match = false; break; }
+    }
+    if (match) { found = true; break; }
+  }
+  if (!found) throw new Error('Tag 11 bytes were not in the envelope.');
   return parsed;
 }
 
-export function buildEnvelope({ body, contentType, revealPriv, metadata }) {
-  assertBody(body);
-  const type = String(contentType || 'application/octet-stream');
+export function buildEnvelope({ body, contentType, revealPriv, metadata, delegate }) {
+  const id = normalizeDelegateId(delegate);
+  assertBody(body, { allowEmpty: Boolean(id) });
+  const type = body.length || !id
+    ? String(contentType || 'application/octet-stream')
+    : String(contentType || '');
   if (type.length > 128) throw new Error('Content type is too long.');
   const meta = metadataBytes(metadata);
-  const inscription = { tags: inscriptionTags(type, meta), body };
+  const inscription = { tags: inscriptionTags(type, meta, id), body };
   const leaf = ordinals.p2tr_ord_reveal(pubSchnorr(revealPriv), [inscription]);
-  assertMetadataRoundTrip(leaf, meta);
+  assertMetadataRoundTrip(leaf, meta, id);
   const payment = btc.p2tr(undefined, leaf, NET, true, customScripts());
   assertSignetAddress(payment.address);
-  return { inscription, leaf, payment, contentType: type, metadata: meta };
+  return { inscription, leaf, payment, contentType: type, metadata: meta, delegate: id };
 }
 
 function buildRevealTx({ payment, revealPriv, commitTxid, commitVout, commitValue, dest, postage }) {
@@ -163,10 +203,10 @@ function buildRevealTx({ payment, revealPriv, commitTxid, commitVout, commitValu
   return tx;
 }
 
-export function preparePlan({ body, contentType, revealPriv, dest, feeRate, metadata }) {
+export function preparePlan({ body, contentType, revealPriv, dest, feeRate, metadata, delegate }) {
   const destination = assertSignetAddress(dest);
   const rate = assertFeeRate(feeRate);
-  const env = buildEnvelope({ body, contentType, revealPriv, metadata });
+  const env = buildEnvelope({ body, contentType, revealPriv, metadata, delegate });
   const probe = buildRevealTx({
     payment: env.payment,
     revealPriv,
@@ -188,6 +228,7 @@ export function preparePlan({ body, contentType, revealPriv, dest, feeRate, meta
     contentType: env.contentType,
     body,
     metadata: env.metadata,
+    delegate: env.delegate,
     revealPriv,
     payment: env.payment,
     revealScript: env.leaf.script,
@@ -292,6 +333,14 @@ export function buildReveal({ plan, commitTxid, commitVout = 0, commitValue }) {
     throw new Error('Reveal witness Tag 5 metadata did not round-trip.');
   }
   if (!expected && got) throw new Error('Reveal witness carried unexpected Tag 5 metadata.');
+  const wantDelegate = normalizeDelegateId(plan.delegate);
+  const haveDelegate = parsed[0] && parsed[0].tags && parsed[0].tags.delegate
+    ? String(parsed[0].tags.delegate)
+    : '';
+  if (wantDelegate && haveDelegate !== wantDelegate) {
+    throw new Error('Reveal witness Tag 11 delegate did not round-trip.');
+  }
+  if (!wantDelegate && haveDelegate) throw new Error('Reveal witness carried unexpected Tag 11.');
   return {
     tx,
     hex: hex.encode(raw),
@@ -331,6 +380,7 @@ export function recoveryFile(plan, funding) {
     commitValue: Number(plan.commitValue),
   };
   if (plan.metadata && plan.metadata.length) file.metadataHex = hex.encode(plan.metadata);
+  if (plan.delegate) file.delegateId = plan.delegate;
   if (funding?.wif && funding?.hex) {
     file.fundingKeyWif = funding.wif;
     file.fundingKeyHex = funding.hex;
@@ -343,7 +393,8 @@ export function planFromRecovery(file) {
   const reveal = keyFromHex(file.keyHex);
   if (reveal.wif !== file.keyWif) throw new Error('Recovery WIF does not match the hex key.');
   const body = hex.decode(file.bodyHex || '');
-  assertBody(body);
+  const delegate = file.delegateId ? String(file.delegateId).trim() : '';
+  assertBody(body, { allowEmpty: Boolean(delegate) });
   const metadata = file.metadataHex ? hex.decode(String(file.metadataHex).trim()) : undefined;
   const plan = preparePlan({
     body,
@@ -352,6 +403,7 @@ export function planFromRecovery(file) {
     dest: file.destination,
     feeRate: file.feeRate,
     metadata,
+    delegate,
   });
   if (plan.commitAddress !== file.commitAddress) throw new Error('Commit address does not match this key and content.');
   if (hex.encode(plan.revealScript) !== String(file.revealScript || '').toLowerCase()) {
