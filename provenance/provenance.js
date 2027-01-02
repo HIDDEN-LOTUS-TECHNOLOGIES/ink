@@ -1,20 +1,31 @@
 import { applyScrollRegion } from '../estimate/scrollRegion.js';
 import {
-  checkProvenance,
+  COLLECTION_CHECK_CAP,
   collectionChildIds,
+  createLimiter,
   parseChildList,
   parsePastedId,
   resultsToCsv,
 } from './check.js';
+import { createProvenanceSession } from './session.js';
 
 const FUN_PARENT = 'b1ef66c2d1a047cbaa6260b74daac43813924378fe08ef8545da4cb79e8fcf00i0';
 const FUN_CHILD = 'ab924ff229beca227bf40221faf492a20b5e2ee4f084524c84a5f98b80fe527fi0';
 const OPIUM_ITEM = '847e537a98138652ecc7121b87fd13a1c057bcb38812bbf4c885a3e10dc0d2dci0';
 
 const $ = (s) => document.querySelector(s);
-let ticket = 0;
+const limiter = createLimiter(4);
+const session = createProvenanceSession({
+  limiter,
+  onProgress: (progress) => {
+    setStatus(progress.message, Boolean(progress.error));
+  },
+});
+
 let lastResult = null;
 let collections = [];
+let collectionIds = [];
+let collectionName = '';
 
 function h(tag, attrs, text) {
   const node = document.createElement(tag);
@@ -44,6 +55,13 @@ function download(name, text, type) {
   URL.revokeObjectURL(a.href);
 }
 
+function setRunButtons(disabled) {
+  $('#go').disabled = disabled;
+  $('#sampleFun').disabled = disabled;
+  $('#sampleOpium').disabled = disabled;
+  $('#checkAll').disabled = disabled || $('#checkAll').hidden;
+}
+
 function factTable(record) {
   const rows = [
     ['Id', record.id],
@@ -67,12 +85,15 @@ function countsList(result) {
   const items = [
     ['Live children on ordinals.com', result.counts.liveChildren],
     ['Supplied ids', result.counts.supplied],
+    ['Checked', result.counts.checked],
+    ['Failed or skipped', result.counts.failed],
     ['Recognized', result.counts.recognized],
     ['Different parent', result.counts.different],
     ['No parent', result.counts.none],
     ['Not found', result.counts.missing],
     ['Bad id', result.counts.bad],
     ['Fetch error', result.counts.error],
+    ['Skipped', result.counts.skipped],
     ['Extra children', result.counts.extra],
     ['Duplicate ids', result.counts.duplicates],
   ];
@@ -123,11 +144,27 @@ function render(result) {
   if (result.duplicates.length) {
     parent.append(h('p', { class: 'note' }, `Duplicate ids in the input: ${result.duplicates.join(', ')}`));
   }
+  if (result.stopped) {
+    parent.append(h('p', { class: 'error' }, result.stopReason || 'Stopped after ordinals.com rate limiting.'));
+  }
   const summary = h('section');
   summary.append(h('h2', null, 'Summary'), countsList(result));
   const table = h('section');
   table.append(h('h2', null, 'Results'), resultsTable(result));
   out.replaceChildren(parent, summary, table);
+}
+
+function syncCheckAll() {
+  const button = $('#checkAll');
+  const total = collectionIds.length;
+  if (total > COLLECTION_CHECK_CAP) {
+    button.hidden = false;
+    button.textContent = `Check all ${total}`;
+    button.disabled = session.active;
+  } else {
+    button.hidden = true;
+    button.disabled = true;
+  }
 }
 
 async function loadCollections() {
@@ -143,21 +180,28 @@ async function loadCollections() {
   }
 }
 
-async function fillFromCollection(slug) {
+async function fillFromCollection(slug, { all = false } = {}) {
   const row = collections.find((item) => item.slug === slug);
-  if (!row) return;
+  if (!row) return [];
   const res = await fetch(`/data/${row.slug}.json`);
   if (!res.ok) throw new Error(`Could not read ${row.slug} ids.`);
   const items = await res.json();
   const parent = parsePastedId($('#parentId').value);
-  const ids = collectionChildIds(items, parent ? parent.id : '');
+  collectionIds = collectionChildIds(items, parent ? parent.id : '');
+  collectionName = row.name || row.slug;
+  const ids = session.sampleIds(collectionIds, all);
   $('#childIds').value = ids.join('\n');
   const parsed = parseChildList($('#childIds').value);
-  $('#collectionNote').textContent = `Loaded ${parsed.uniqueIds.length} ids from the INK ${row.name || row.slug} file. The live child count still comes from ordinals.com.`;
+  if (!all && collectionIds.length > ids.length) {
+    $('#collectionNote').textContent = `Loaded the first ${parsed.uniqueIds.length} of ${collectionIds.length} ids from the INK ${collectionName} file. Use Check all ${collectionIds.length} to check the rest. The live child count still comes from ordinals.com.`;
+  } else {
+    $('#collectionNote').textContent = `Loaded ${parsed.uniqueIds.length} ids from the INK ${collectionName} file. The live child count still comes from ordinals.com.`;
+  }
+  syncCheckAll();
+  return ids;
 }
 
 async function runCheck() {
-  const mine = ++ticket;
   lastResult = null;
   $('#csv').disabled = true;
   $('#out').replaceChildren();
@@ -168,34 +212,26 @@ async function runCheck() {
     return;
   }
   setStatus('Checking provenance…', false);
-  $('#go').disabled = true;
+  setRunButtons(true);
   document.body.setAttribute('aria-busy', 'true');
   try {
-    const result = await checkProvenance(
-      { parent, childrenText },
-      {
-        onProgress: (progress) => {
-          if (mine !== ticket) return;
-          setStatus(progress.message, false);
-        },
-      },
-    );
-    if (mine !== ticket) return;
+    const { result, status } = await session.run({ parent, childrenText });
     lastResult = result;
     render(result);
     $('#csv').disabled = false;
-    setStatus(`Checked ${result.counts.supplied} supplied ids against ${result.counts.liveChildren} children on ordinals.com.`, false);
+    setStatus(status.message, status.error);
   } catch (err) {
-    if (mine !== ticket) return;
+    if (err?.code === 'aborted') return;
     $('#out').replaceChildren();
     const message = err instanceof TypeError || err?.code === 'fetch' || err?.message === 'Failed to fetch'
       ? 'Could not reach ordinals.com.'
       : err.message;
     setStatus(message, true);
   } finally {
-    if (mine === ticket) {
-      $('#go').disabled = false;
+    if (!session.active) {
+      setRunButtons(false);
       document.body.removeAttribute('aria-busy');
+      syncCheckAll();
     }
   }
 }
@@ -209,6 +245,9 @@ $('#csv').addEventListener('click', () => {
 
 $('#collection').addEventListener('change', async () => {
   const slug = $('#collection').value;
+  collectionIds = [];
+  collectionName = '';
+  syncCheckAll();
   if (!slug) {
     $('#collectionNote').textContent = 'The collection file fills the child list. Recognized children still come from ordinals.com, including children that are not in the local file.';
     return;
@@ -221,12 +260,22 @@ $('#collection').addEventListener('change', async () => {
   }
 });
 
+$('#checkAll').addEventListener('click', async () => {
+  const slug = $('#collection').value;
+  if (!slug || !collectionIds.length) return;
+  $('#childIds').value = collectionIds.join('\n');
+  $('#collectionNote').textContent = `Checking all ${collectionIds.length} ids from the INK ${collectionName} file. The live child count still comes from ordinals.com.`;
+  runCheck();
+});
+
 $('#childFile').addEventListener('change', async () => {
   const file = $('#childFile').files && $('#childFile').files[0];
   if (!file) return;
   try {
     const text = await file.text();
     $('#childIds').value = text;
+    collectionIds = [];
+    syncCheckAll();
     const parsed = parseChildList(text);
     setStatus(`Loaded ${parsed.tokens.length} tokens from ${file.name}.`, false);
   } catch {
@@ -235,23 +284,30 @@ $('#childFile').addEventListener('change', async () => {
 });
 
 $('#sampleFun').addEventListener('click', async () => {
+  if (session.active) return;
   $('#parentId').value = FUN_PARENT;
   $('#collection').value = 'fun';
   try {
     await fillFromCollection('fun');
   } catch {
     $('#childIds').value = FUN_CHILD;
+    collectionIds = [];
+    syncCheckAll();
   }
   runCheck();
 });
 
 $('#sampleOpium').addEventListener('click', () => {
+  if (session.active) return;
   $('#parentId').value = FUN_PARENT;
   $('#collection').value = '';
+  collectionIds = [];
+  syncCheckAll();
   $('#childIds').value = OPIUM_ITEM;
   runCheck();
 });
 
+syncCheckAll();
 loadCollections().catch((err) => {
   setStatus(err.message || 'Could not read the collection list.', true);
 });

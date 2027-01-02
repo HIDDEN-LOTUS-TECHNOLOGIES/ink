@@ -12,7 +12,8 @@ main.provenance{width:100%;max-width:min(var(--max),100%);min-width:0}
 .provenance .counts li{border:1px solid var(--line);padding:.35rem .55rem;min-width:0}
 .provenance .status-recognized{color:#7ae582}
 .provenance .status-different,.provenance .status-none,.provenance .status-extra{color:#e7d38a}
-.provenance .status-missing,.provenance .status-bad,.provenance .status-error{color:#ffb4a8}
+.provenance .status-missing,.provenance .status-bad,.provenance .status-error,.provenance .status-skipped{color:#ffb4a8}
+#checkAll[hidden]{display:none}
 .provenance td.id,.provenance td.why{overflow-wrap:anywhere;word-break:break-all}
 @media(max-width:480px){
   .provenance .row button{width:100%}

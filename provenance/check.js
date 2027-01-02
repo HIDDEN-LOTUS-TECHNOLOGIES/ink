@@ -13,6 +13,8 @@ import {
 
 export const PAGE_CAP = 200;
 export const MAX_IN_FLIGHT = 4;
+export const COLLECTION_CHECK_CAP = 20;
+export const RETRY_AFTER_CAP_MS = 60_000;
 export const PROVENANCE_DOCS = 'https://docs.ordinals.com/inscriptions/provenance.html';
 
 export const STATUS = {
@@ -22,6 +24,7 @@ export const STATUS = {
   missing: 'Not found',
   bad: 'Bad id',
   error: 'Fetch error',
+  skipped: 'Skipped',
   extra: 'Extra child',
 };
 
@@ -80,6 +83,24 @@ export function collectionChildIds(items, parentId = '') {
   return ids;
 }
 
+export function collectionCheckIds(ids, { all = false, cap = COLLECTION_CHECK_CAP } = {}) {
+  const list = Array.isArray(ids) ? ids : [];
+  if (all) return list.slice();
+  const limit = Number.isInteger(cap) && cap > 0 ? cap : COLLECTION_CHECK_CAP;
+  return list.slice(0, limit);
+}
+
+export function parseRetryAfter(value, now = Date.now()) {
+  if (value == null || value === '') return 0;
+  const text = String(value).trim();
+  if (/^\d+(\.\d+)?$/.test(text)) {
+    return Math.min(RETRY_AFTER_CAP_MS, Math.max(0, Number(text) * 1000));
+  }
+  const date = Date.parse(text);
+  if (Number.isNaN(date)) return 0;
+  return Math.min(RETRY_AFTER_CAP_MS, Math.max(0, date - now));
+}
+
 export function createLimiter(max = MAX_IN_FLIGHT) {
   let active = 0;
   let peak = 0;
@@ -107,10 +128,69 @@ export function createLimiter(max = MAX_IN_FLIGHT) {
   };
 }
 
+export function createRequestGate(options = {}) {
+  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const onPause = options.onPause ?? (() => {});
+  let paused = null;
+  let resumed = false;
+  let stopped = false;
+  let stopReason = '';
+
+  async function waitUntilOpen() {
+    if (stopped) throw fail(stopReason || 'Stopped after ordinals.com rate limiting.', 'rate-limit');
+    if (paused) await paused;
+    if (stopped) throw fail(stopReason || 'Stopped after ordinals.com rate limiting.', 'rate-limit');
+  }
+
+  async function pause(ms) {
+    if (stopped) return;
+    if (resumed) {
+      stop('ordinals.com is still rate limiting. Stopped after one retry.');
+      return;
+    }
+    if (paused) {
+      await paused;
+      return;
+    }
+    const waitMs = Math.min(RETRY_AFTER_CAP_MS, Math.max(0, Number(ms) || 0));
+    onPause(waitMs);
+    paused = sleep(waitMs).then(() => {
+      paused = null;
+      resumed = true;
+    });
+    await paused;
+  }
+
+  function stop(reason) {
+    stopped = true;
+    stopReason = reason || 'Stopped after ordinals.com rate limiting.';
+    paused = null;
+  }
+
+  return {
+    waitUntilOpen,
+    pause,
+    stop,
+    get stopped() { return stopped; },
+    get resumed() { return resumed; },
+    get stopReason() { return stopReason; },
+  };
+}
+
 function fail(message, code) {
   const err = new Error(message);
   err.code = code;
   return err;
+}
+
+function headerValue(res, name) {
+  if (!res || !res.headers) return '';
+  if (typeof res.headers.get === 'function') return res.headers.get(name) || res.headers.get(name.toLowerCase()) || '';
+  return res.headers[name] || res.headers[name.toLowerCase()] || '';
+}
+
+function isRateLimit(status) {
+  return status === 429 || status === 503;
 }
 
 async function readBody(res) {
@@ -119,14 +199,41 @@ async function readBody(res) {
   return '';
 }
 
-export async function fetchJson(fetchImpl, url, label) {
-  let res;
-  try {
-    res = await fetchImpl(url);
-  } catch (err) {
-    throw fail(err?.message || `Could not reach ordinals.com for ${label}.`, 'fetch');
+function throwIfAborted(signal) {
+  if (signal?.aborted) throw fail('The check was cancelled.', 'aborted');
+}
+
+export async function fetchJson(fetchImpl, url, label, options = {}) {
+  const gate = options.gate;
+  const signal = options.signal;
+  throwIfAborted(signal);
+  if (gate) await gate.waitUntilOpen();
+
+  const once = async () => {
+    throwIfAborted(signal);
+    try {
+      return await fetchImpl(url, signal ? { signal } : undefined);
+    } catch (err) {
+      if (err?.name === 'AbortError' || signal?.aborted) throw fail('The check was cancelled.', 'aborted');
+      throw fail(err?.message || `Could not reach ordinals.com for ${label}.`, 'fetch');
+    }
+  };
+
+  let res = await once();
+  let status = Number(res?.status) || 0;
+  if (isRateLimit(status)) {
+    if (!gate) throw fail(`ordinals.com returned ${status} for ${label}.`, 'rate-limit');
+    await gate.pause(parseRetryAfter(headerValue(res, 'Retry-After')));
+    if (gate.stopped) throw fail(gate.stopReason, 'rate-limit');
+    await gate.waitUntilOpen();
+    res = await once();
+    status = Number(res?.status) || 0;
+    if (isRateLimit(status)) {
+      gate.stop('ordinals.com is still rate limiting. Stopped after one retry.');
+      throw fail(gate.stopReason, 'rate-limit');
+    }
   }
-  const status = Number(res?.status) || 0;
+
   if (status === 404) throw fail(`No ${label} with that id.`, 'not-found');
   const text = await readBody(res);
   if (status < 200 || status >= 300) throw fail(`ordinals.com returned ${status} for ${label}.`, 'http');
@@ -141,13 +248,17 @@ export async function collectPagedIds(fetchImpl, urlForPage, options = {}) {
   const cap = Number.isInteger(options.cap) ? options.cap : PAGE_CAP;
   const limiter = options.limiter;
   const onPage = options.onPage;
+  const gate = options.gate;
+  const signal = options.signal;
   const ids = [];
   let pages = 0;
-  let capped = false;
 
   for (let page = 0; page < cap; page += 1) {
     const url = urlForPage(page);
-    const load = () => fetchJson(fetchImpl, url, 'id page');
+    const load = async () => {
+      if (gate) await gate.waitUntilOpen();
+      return fetchJson(fetchImpl, url, 'id page', { gate, signal });
+    };
     const body = limiter ? await limiter.run(load) : await load();
     const parsed = parseIdPage(body);
     ids.push(...parsed.ids);
@@ -156,11 +267,28 @@ export async function collectPagedIds(fetchImpl, urlForPage, options = {}) {
     if (!parsed.more) return { ids, pages, capped: false, more: false };
   }
 
-  capped = true;
-  return { ids, pages, capped, more: true };
+  return { ids, pages, capped: true, more: true };
 }
 
 export function classifyChild({ parentId, childId, parents, inscriptionError, parentsError }) {
+  if (inscriptionError?.code === 'aborted' || parentsError?.code === 'aborted') {
+    return {
+      id: childId,
+      status: 'skipped',
+      label: STATUS.skipped,
+      reason: 'This lookup was cancelled.',
+      parents: [],
+    };
+  }
+  if (inscriptionError?.code === 'rate-limit' || parentsError?.code === 'rate-limit') {
+    return {
+      id: childId,
+      status: 'error',
+      label: STATUS.error,
+      reason: (inscriptionError || parentsError).message || 'ordinals.com rate limited this lookup.',
+      parents: [],
+    };
+  }
   if (inscriptionError?.code === 'not-found' || parentsError?.code === 'not-found') {
     return {
       id: childId,
@@ -208,18 +336,20 @@ export function classifyChild({ parentId, childId, parents, inscriptionError, pa
   };
 }
 
-async function readInscription(fetchImpl, id, limiter) {
+async function readInscription(fetchImpl, id, limiter, gate, signal) {
   try {
-    const body = await limiter.run(() => fetchJson(fetchImpl, inscriptionUrl(id), 'inscription'));
+    if (gate) await gate.waitUntilOpen();
+    const body = await limiter.run(() => fetchJson(fetchImpl, inscriptionUrl(id), 'inscription', { gate, signal }));
     return { record: parseInscription(body), error: null };
   } catch (err) {
     return { record: null, error: err };
   }
 }
 
-async function readParents(fetchImpl, id, limiter, cap) {
+async function readParents(fetchImpl, id, limiter, cap, gate, signal) {
   try {
-    const page = await collectPagedIds(fetchImpl, (n) => parentsUrl(id, n), { cap, limiter });
+    if (gate) await gate.waitUntilOpen();
+    const page = await collectPagedIds(fetchImpl, (n) => parentsUrl(id, n), { cap, limiter, gate, signal });
     return { ids: page.ids, capped: page.capped, error: null };
   } catch (err) {
     return { ids: [], capped: false, error: err };
@@ -239,6 +369,7 @@ export function summarize(result) {
     missing: 0,
     bad: 0,
     error: 0,
+    skipped: 0,
     extra: result.extra.length,
     duplicates: result.duplicates.length,
     supplied: result.rows.filter((row) => row.status !== 'extra').length,
@@ -247,7 +378,26 @@ export function summarize(result) {
   for (const row of result.rows) {
     if (row.status !== 'extra' && counts[row.status] != null) counts[row.status] += 1;
   }
+  counts.checked = counts.recognized + counts.different + counts.none + counts.missing;
+  counts.failed = counts.error + counts.skipped;
   return counts;
+}
+
+export function resultStatusMessage(result) {
+  const counts = result.counts || summarize(result);
+  const failed = counts.failed || 0;
+  if (result.stopped || failed > 0) {
+    const checked = counts.checked || 0;
+    const total = (result.supplied || []).length;
+    return {
+      error: true,
+      message: `Checked ${checked} of ${total} supplied ids. ${failed} failed or were skipped.`,
+    };
+  }
+  return {
+    error: false,
+    message: `Checked ${counts.supplied} supplied ids against ${counts.liveChildren} children on ordinals.com.`,
+  };
 }
 
 function csvCell(value) {
@@ -274,11 +424,31 @@ export function resultsToCsv(result) {
   return `${lines.join('\n')}\n`;
 }
 
+function skippedRow(childId, reason) {
+  return {
+    id: childId,
+    status: 'skipped',
+    label: STATUS.skipped,
+    reason,
+    parents: [],
+  };
+}
+
 export async function checkProvenance(input, options = {}) {
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const cap = Number.isInteger(options.cap) ? options.cap : PAGE_CAP;
   const limiter = options.limiter ?? createLimiter(options.maxInFlight ?? MAX_IN_FLIGHT);
   const onProgress = options.onProgress ?? (() => {});
+  const signal = options.signal;
+  const gate = options.gate ?? createRequestGate({
+    sleep: options.sleep,
+    onPause: (ms) => {
+      onProgress({
+        phase: 'pause',
+        message: ms ? `ordinals.com asked to wait ${Math.ceil(ms / 1000)}s. Pausing new lookups.` : 'ordinals.com asked to wait. Pausing new lookups.',
+      });
+    },
+  });
 
   const parentParsed = parsePastedId(input.parent);
   if (!parentParsed) {
@@ -291,7 +461,7 @@ export async function checkProvenance(input, options = {}) {
   }
 
   onProgress({ phase: 'parent', message: 'Reading the parent inscription…' });
-  const parentRead = await readInscription(fetchImpl, parentId, limiter);
+  const parentRead = await readInscription(fetchImpl, parentId, limiter, gate, signal);
   if (parentRead.error) throw parentRead.error;
 
   onProgress({ phase: 'children', message: 'Paging through children on ordinals.com…' });
@@ -300,6 +470,8 @@ export async function checkProvenance(input, options = {}) {
     live = await collectPagedIds(fetchImpl, (n) => childrenUrl(parentId, n), {
       cap,
       limiter,
+      gate,
+      signal,
       onPage: ({ page, total }) => {
         onProgress({
           phase: 'children',
@@ -317,10 +489,19 @@ export async function checkProvenance(input, options = {}) {
   const classified = new Map();
   let done = 0;
   await Promise.all(unique.map(async (childId) => {
+    if (gate.stopped || signal?.aborted) {
+      classified.set(childId, skippedRow(childId, gate.stopped ? gate.stopReason : 'This lookup was cancelled.'));
+      return;
+    }
     const [inscription, parents] = await Promise.all([
-      readInscription(fetchImpl, childId, limiter),
-      readParents(fetchImpl, childId, limiter, cap),
+      readInscription(fetchImpl, childId, limiter, gate, signal),
+      readParents(fetchImpl, childId, limiter, cap, gate, signal),
     ]);
+    const rateLimited = inscription.error?.code === 'rate-limit' || parents.error?.code === 'rate-limit';
+    if (!rateLimited && (gate.stopped || signal?.aborted) && (inscription.error || parents.error) && !inscription.record) {
+      classified.set(childId, skippedRow(childId, gate.stopped ? gate.stopReason : 'This lookup was cancelled.'));
+      return;
+    }
     const row = classifyChild({
       parentId,
       childId,
@@ -357,7 +538,7 @@ export async function checkProvenance(input, options = {}) {
       });
       continue;
     }
-    const base = classified.get(entry.id);
+    const base = classified.get(entry.id) || skippedRow(entry.id, 'This lookup was skipped.');
     const duplicate = entry.duplicate || parsedChildren.duplicates.includes(entry.id);
     if (entry.duplicate) {
       rows.push({
@@ -395,11 +576,15 @@ export async function checkProvenance(input, options = {}) {
     extra,
     rows,
     peakInFlight: limiter.peak,
+    stopped: gate.stopped,
+    stopReason: gate.stopReason,
   };
   result.counts = summarize(result);
+  const status = resultStatusMessage(result);
   onProgress({
-    phase: 'done',
-    message: `Checked ${unique.length} supplied ids against ${live.ids.length} children on ordinals.com.`,
+    phase: status.error ? 'error' : 'done',
+    message: status.message,
+    error: status.error,
   });
   return result;
 }

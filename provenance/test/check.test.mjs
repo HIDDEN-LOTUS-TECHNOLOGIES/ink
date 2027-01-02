@@ -9,11 +9,16 @@ import {
   classifyChild,
   collectionChildIds,
   collectPagedIds,
+  COLLECTION_CHECK_CAP,
+  collectionCheckIds,
   createLimiter,
   parseChildList,
   parsePastedId,
+  parseRetryAfter,
+  resultStatusMessage,
   resultsToCsv,
 } from '../check.js';
+import { createProvenanceSession } from '../session.js';
 
 const parent = 'b1ef66c2d1a047cbaa6260b74daac43813924378fe08ef8545da4cb79e8fcf00i0';
 const child1 = 'ab924ff229beca227bf40221faf492a20b5e2ee4f084524c84a5f98b80fe527fi0';
@@ -25,8 +30,18 @@ const txid = parent.slice(0, 64);
 const readFixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-function response(text, status = 200) {
-  return { status, ok: status >= 200 && status < 300, async text() { return text; } };
+function response(text, status = 200, headers = {}) {
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    headers: {
+      get(name) {
+        const key = String(name);
+        return headers[key] ?? headers[key.toLowerCase()] ?? null;
+      },
+    },
+    async text() { return text; },
+  };
 }
 
 function jsonResponse(body, status = 200) {
@@ -38,17 +53,32 @@ function mockFetch(routes, options = {}) {
   let inFlight = 0;
   let peak = 0;
   const delay = options.delay ?? 0;
-  const fetchImpl = async (url) => {
+  const inflightUrls = new Set();
+  let duplicateInFlight = false;
+  const fetchImpl = async (url, init) => {
     const key = String(url);
     calls.push(key);
+    if (inflightUrls.has(key)) duplicateInFlight = true;
+    inflightUrls.add(key);
     inFlight += 1;
     if (inFlight > peak) peak = inFlight;
     try {
+      if (init?.signal?.aborted) {
+        const err = new Error('aborted');
+        err.name = 'AbortError';
+        throw err;
+      }
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (init?.signal?.aborted) {
+        const err = new Error('aborted');
+        err.name = 'AbortError';
+        throw err;
+      }
       const hit = routes[key];
       if (!hit) return response('missing', 404);
       return typeof hit === 'function' ? hit() : hit;
     } finally {
+      inflightUrls.delete(key);
       inFlight -= 1;
     }
   };
@@ -56,6 +86,7 @@ function mockFetch(routes, options = {}) {
     fetchImpl,
     calls,
     get peak() { return peak; },
+    get duplicateInFlight() { return duplicateInFlight; },
   };
 }
 
@@ -283,6 +314,100 @@ test('csv includes status and duplicate flags', async () => {
   assert.match(csv, /Recognized child/);
   assert.match(csv, /yes/);
   assert.equal(result.duplicates[0], child1);
+});
+
+test('parses Retry-After seconds and HTTP dates, capped at 60s', () => {
+  assert.equal(parseRetryAfter('2'), 2000);
+  assert.equal(parseRetryAfter('90'), 60_000);
+  const now = Date.parse('2027-01-02T07:00:00Z');
+  assert.equal(parseRetryAfter('Sat, 02 Jan 2027 07:00:05 GMT', now), 5000);
+  assert.equal(parseRetryAfter('Sat, 02 Jan 2027 08:00:00 GMT', now), 60_000);
+  assert.equal(parseRetryAfter(''), 0);
+});
+
+test('429 plus Retry-After pauses, retries once, then stops with an error status', async () => {
+  const waits = [];
+  let childHits = 0;
+  const routes = {
+    [inscriptionUrl(parent)]: jsonResponse(readFixture('fun-parent-inscription.json')),
+    [childrenUrl(parent, 0)]: jsonResponse({ ids: [child1, child2], more: false, page: 0 }),
+    [inscriptionUrl(child1)]: () => {
+      childHits += 1;
+      return response('slow down', 429, { 'Retry-After': '1' });
+    },
+    [parentsUrl(child1, 0)]: jsonResponse(readFixture('fun-child-1-parents.json')),
+    [inscriptionUrl(child2)]: jsonResponse(inscriptionRecord(child2)),
+    [parentsUrl(child2, 0)]: jsonResponse({ ids: [parent], more: false, page: 0 }),
+  };
+  const { fetchImpl, calls } = mockFetch(routes);
+  const result = await checkProvenance(
+    { parent, childrenText: `${child1}\n${child2}` },
+    {
+      fetch: fetchImpl,
+      limiter: createLimiter(1),
+      sleep: async (ms) => { waits.push(ms); },
+    },
+  );
+  assert.deepEqual(waits, [1000]);
+  assert.equal(childHits, 2);
+  assert.equal(result.stopped, true);
+  assert.equal(result.rows.find((row) => row.id === child1).status, 'error');
+  assert.match(result.rows.find((row) => row.id === child2).status, /skipped|error/);
+  assert.equal(calls.includes(inscriptionUrl(child2)), false);
+  const status = resultStatusMessage(result);
+  assert.equal(status.error, true);
+  assert.match(status.message, /failed or were skipped/);
+  assert.doesNotMatch(status.message, /^Checked \d+ supplied ids against/);
+  assert.equal(calls.filter((url) => url === inscriptionUrl(child1)).length, 2);
+});
+
+test('a collection pick sends no more than the default cap', async () => {
+  const items = JSON.parse(read('data/fun.json'));
+  const ids = collectionChildIds(items, parent);
+  const sample = collectionCheckIds(ids);
+  assert.equal(sample.length, COLLECTION_CHECK_CAP);
+  assert.equal(COLLECTION_CHECK_CAP, 20);
+  assert.deepEqual(sample, ids.slice(0, 20));
+  assert.equal(collectionCheckIds(ids, { all: true }).length, ids.length);
+
+  const routes = {
+    [inscriptionUrl(parent)]: jsonResponse(readFixture('fun-parent-inscription.json')),
+    [childrenUrl(parent, 0)]: jsonResponse({ ids: sample, more: false, page: 0 }),
+  };
+  for (const id of sample) {
+    routes[inscriptionUrl(id)] = jsonResponse(inscriptionRecord(id));
+    routes[parentsUrl(id, 0)] = jsonResponse({ ids: [parent], more: false, page: 0 });
+  }
+  const { fetchImpl, calls } = mockFetch(routes);
+  const result = await checkProvenance({ parent, childrenText: sample.join('\n') }, { fetch: fetchImpl });
+  const childLookups = calls.filter((url) => sample.some((id) => url.includes(id)));
+  assert.equal(result.supplied.length, 20);
+  assert.equal(childLookups.length, 40);
+  assert.equal(calls.some((url) => ids.slice(20).some((id) => url.includes(id))), false);
+});
+
+test('three quick sample runs stay at 4 concurrent requests and never overlap the same URL', async () => {
+  const kids = [child1, child2, opium];
+  const routes = {
+    [inscriptionUrl(parent)]: jsonResponse(readFixture('fun-parent-inscription.json')),
+    [childrenUrl(parent, 0)]: jsonResponse({ ids: [child1], more: false, page: 0 }),
+    [inscriptionUrl(child1)]: jsonResponse(readFixture('fun-child-1-inscription.json')),
+    [parentsUrl(child1, 0)]: jsonResponse(readFixture('fun-child-1-parents.json')),
+    [inscriptionUrl(child2)]: jsonResponse(inscriptionRecord(child2)),
+    [parentsUrl(child2, 0)]: jsonResponse({ ids: [parent], more: false, page: 0 }),
+    [inscriptionUrl(opium)]: jsonResponse(readFixture('opium-1-inscription.json')),
+    [parentsUrl(opium, 0)]: jsonResponse(readFixture('opium-1-parents.json')),
+  };
+  const limiter = createLimiter(4);
+  const mocked = mockFetch(routes, { delay: 25 });
+  const session = createProvenanceSession({ fetch: mocked.fetchImpl, limiter });
+  const runs = kids.map((id) => session.run({ parent, childrenText: id }).catch((err) => err));
+  const settled = await Promise.all(runs);
+  const finished = settled.filter((row) => row && row.result);
+  assert.equal(finished.length, 1);
+  assert.ok(mocked.peak <= 4, `peak ${mocked.peak}`);
+  assert.equal(mocked.duplicateInFlight, false);
+  assert.ok(limiter.peak <= 4, `limiter peak ${limiter.peak}`);
 });
 
 test('provenance page keeps CSP first, role=status, and no wallet code', () => {

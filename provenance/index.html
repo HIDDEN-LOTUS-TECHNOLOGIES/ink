@@ -54,13 +54,14 @@
     <button type="button" id="go">Check provenance</button>
     <button type="button" id="sampleFun">Try FUN! parent and children</button>
     <button type="button" id="sampleOpium">Try an OPIUM item</button>
+    <button type="button" id="checkAll" hidden disabled>Check all</button>
     <button type="button" id="csv" disabled>Download CSV</button>
   </p>
 
   <p id="status" role="status"></p>
   <div id="out"></div>
   <noscript><p>This checker runs in the browser and needs JavaScript.</p></noscript>
-  <p class="help">Reads <code>/r/inscription</code>, <code>/r/children</code>, and <code>/r/parents</code> on ordinals.com. Collection ids come from this site's <code>/data</code> files. At most four ordinals.com requests run at once. The live child count is whatever <code>/r/children</code> returns.</p>
+  <p class="help">Reads <code>/r/inscription</code>, <code>/r/children</code>, and <code>/r/parents</code> on ordinals.com. Collection ids come from this site's <code>/data</code> files. A collection pick checks the first 20 ids unless you click Check all. At most four ordinals.com requests run at once. The live child count is whatever <code>/r/children</code> returns.</p>
 </main>
 <footer class="wrap"><span>INK BY <a href="https://hiddenlotus.tech">HIDDEN LOTUS TECHNOLOGIES</a> · <a href="https://x.com/hiddenl0tus">@hiddenl0tus</a></span><span>Art renders live from <a href="https://ordinals.com">ordinals.com</a>. Collections belong to their creators.</span></footer>
 <script type="module" src="./provenance.js"></script>
