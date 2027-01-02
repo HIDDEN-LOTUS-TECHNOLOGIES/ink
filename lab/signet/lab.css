@@ -17,7 +17,9 @@ button[aria-pressed="true"]{background:var(--acc);color:#111}
 .wallet-list{display:flex;flex-direction:column;gap:.5rem;max-width:40rem;margin:.6rem 0}
 .wallet-list button{text-align:left}
 #log{color:#f0c674}
-.addr{color:var(--fg);font:700 .95rem/1.4 var(--mono);text-transform:none}
+.addr{color:var(--fg);font:700 .95rem/1.4 var(--mono);text-transform:none;overflow-wrap:anywhere}
+.warn{color:#f0c674;max-width:40rem}
+#metadataPreview,#reviewCommit,#reviewPlan,#signedCommit,#signedReveal,#feeLine{max-width:40rem;white-space:pre-wrap}
 @media(max-width:480px){
   .row button,.row a.btn{width:100%}
   .banner{font-size:1rem}

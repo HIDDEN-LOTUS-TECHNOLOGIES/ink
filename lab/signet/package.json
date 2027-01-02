@@ -17,5 +17,8 @@
     "axios": "1.23.0"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "build": "npx --yes esbuild@0.28.2 src/ui.js --bundle --format=esm --outfile=app.js --legal-comments=inline --banner:js=\"/* Signet only. Bundled micro-ordinals@0.4.0, @scure/btc-signer@2.2.0 (paulmillr), and @sats-connect/core@0.19.0. */\""
+  }
 }
