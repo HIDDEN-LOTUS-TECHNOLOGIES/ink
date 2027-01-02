@@ -5,6 +5,7 @@ import { csvToItems, itemsToCsv, parseMetadataCSV } from './metadataCsv.js';
 import { MetadataValidator } from './metadataValidator.js';
 import { isGammaOnChain, isInkItem, itemLabel, normalizeCollection, partitionByInscriptionId, sameItems, toIdList, toMagicEden, toUnisatInscriptions, toUnisatMeta } from './convert.js';
 import { decodeParentTag3Hex, isValidInscriptionId, parentTag3Hex, parseInscriptionId } from './parentInscription.js';
+import { checkDelegateOnline, decodeDelegateTag11Hex, delegateTag11Hex } from './delegateInscription.js';
 import { appendStatus } from './statusLines.js';
 
 const $ = (s) => document.querySelector(s);
@@ -265,6 +266,30 @@ $('#parentEncode').addEventListener('click', () => {
 $('#parentDecode').addEventListener('click', () => {
   try { $('#parentOut').textContent = decodeParentTag3Hex($('#parentHex').value); }
   catch (err) { $('#parentOut').textContent = err.message; }
+});
+
+$('#delegateEncode').addEventListener('click', () => {
+  const id = $('#delegateId').value.trim();
+  if (!isValidInscriptionId(id)) { $('#delegateOut').textContent = 'That is not an inscription id.'; return; }
+  const parsed = parseInscriptionId(id);
+  $('#delegateOut').textContent = `${parsed.txid}i${parsed.index}\n${delegateTag11Hex(id)}`;
+});
+
+$('#delegateDecode').addEventListener('click', () => {
+  try { $('#delegateOut').textContent = decodeDelegateTag11Hex($('#delegateHex').value); }
+  catch (err) { $('#delegateOut').textContent = err.message; }
+});
+
+$('#delegateCheck').addEventListener('click', async () => {
+  const id = $('#delegateId').value.trim();
+  if (!isValidInscriptionId(id)) { $('#delegateOut').textContent = 'That is not an inscription id.'; return; }
+  $('#delegateOut').textContent = 'Checking ordinals.com…';
+  try {
+    const result = await checkDelegateOnline(id);
+    $('#delegateOut').textContent = result.message;
+  } catch (err) {
+    $('#delegateOut').textContent = err.message || String(err);
+  }
 });
 
 $('#table').addEventListener('click', (ev) => {

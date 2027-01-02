@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ordinals.com; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -9,18 +9,18 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Check a collection file, turn it between JSON and CSV, preview ink rarity, and encode Tag 5 CBOR or a Tag 3 parent. Everything stays in this browser.">
+<meta name="description" content="Check a collection file, turn it between JSON and CSV, preview ink rarity, and encode Tag 5 CBOR, a Tag 3 parent, or a Tag 11 delegate. Everything stays in this browser.">
 <link rel="canonical" href="https://ink.hiddenlotus.tech/kit/">
 <meta property="og:image" content="https://ink.hiddenlotus.tech/og.png">
 <meta property="og:title" content="INK Metadata Kit">
-<meta property="og:description" content="Check a collection file, turn it between JSON and CSV, preview ink rarity, and encode Tag 5 CBOR or a Tag 3 parent. Everything stays in this browser.">
+<meta property="og:description" content="Check a collection file, turn it between JSON and CSV, preview ink rarity, and encode Tag 5 CBOR, a Tag 3 parent, or a Tag 11 delegate. Everything stays in this browser.">
 <meta property="og:url" content="https://ink.hiddenlotus.tech/kit/">
 <meta name="twitter:card" content="summary_large_image">
 <title>INK Metadata Kit</title>
 <link rel="preload" href="/assets/fonts/ubuntu-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/ubuntu-mono-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/ink.css?v=e1">
-<link rel="stylesheet" href="kit.css?v=tag5">
+<link rel="stylesheet" href="kit.css?v=delegate">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -29,7 +29,7 @@
   <section class="hero">
   <p class="crumb"><a href="/">Home</a> / Metadata Kit</p>
   <h1 class="page-title">Metadata Kit</h1>
-  <p class="lede">Check a collection file, turn it between JSON and CSV, preview ink rarity, and encode Tag 5 CBOR or a Tag 3 parent. Everything stays in this browser.</p>
+  <p class="lede">Check a collection file, turn it between JSON and CSV, preview ink rarity, and encode Tag 5 CBOR, a Tag 3 parent, or a Tag 11 delegate. Everything stays in this browser.</p>
   </section>
 
   <h2>Collection</h2>
@@ -98,6 +98,19 @@
   <input id="parentHex" spellcheck="false" autocomplete="off">
   <p><button type="button" id="parentDecode">Decode</button></p>
   <div id="parentOut" aria-live="polite"></div>
+
+  <h2>Delegate</h2>
+  <p class="note">Tag 11 names a delegate inscription. Requests for this inscription then return the delegate content, content type, and content encoding. The delegate id is serialized as the 32-byte txid in little-endian order, then the index as little-endian with trailing zero bytes trimmed. Encode and decode stay in this browser. The optional check talks to ordinals.com only after you press the button.</p>
+  <label for="delegateId">Delegate inscription id</label>
+  <input id="delegateId" spellcheck="false" autocomplete="off">
+  <p class="row">
+    <button type="button" id="delegateEncode">Encode Tag 11</button>
+    <button type="button" id="delegateCheck">Check ordinals.com (optional)</button>
+  </p>
+  <label for="delegateHex">Tag 11 hex</label>
+  <input id="delegateHex" spellcheck="false" autocomplete="off">
+  <p><button type="button" id="delegateDecode">Decode</button></p>
+  <div id="delegateOut" role="status"></div>
 
   <p class="meta">Ported from HLT's packz-framework.</p>
 </main>

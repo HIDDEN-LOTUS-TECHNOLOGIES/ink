@@ -8,6 +8,8 @@ The file picker accepts text, HTML, CSS, SVG, PNG, JPEG, GIF, WebP, JSON, PDF, a
 
 Optional Tag 5 metadata can be pasted as JSON or CBOR hex, or loaded from a JSON file. JSON is encoded with the kit CBOR encoder: map key order is preserved, integers stay integers, and a float is used only when the JSON number has a fraction. The page shows the CBOR hex, byte length, 520-byte chunk count, and a decoded preview, and warns on CBOR tags, indefinite lengths, and floats. Empty metadata means the inscription carries no Tag 5 field. The page does not invent a `name` or `attributes` wrapper.
 
+Optional Tag 11 takes a delegate inscription id. When it is set, the envelope includes Tag 11 with the serialized id (32-byte txid in little-endian order, then the index as little-endian with trailing zero bytes trimmed) and the body may be empty. The pre-sign review shows the delegate id. Leave the field blank for the previous envelope bytes.
+
 ## Build `app.js`
 
 From the repository root:
@@ -29,7 +31,7 @@ No ord node is contacted. There is no Bitcoin Core and no electrum server.
 | Step | Who does it |
 |---|---|
 | Signet throwaway key, WIF, funding address | Browser, `@scure/btc-signer`. The throwaway key stays in localStorage. |
-| Inscription envelope, Tag 5 metadata, and taproot commit address | Browser, `micro-ordinals` `p2tr_ord_reveal` |
+| Inscription envelope, Tag 5 metadata, Tag 11 delegate, and taproot commit address | Browser, `micro-ordinals` `p2tr_ord_reveal` |
 | Unsigned commit review | Browser, decoded inputs, outputs, amounts, and fee |
 | Commit and reveal transactions | Browser, `@scure/btc-signer` |
 | Throwaway-key signatures | Browser, `@scure/btc-signer`, after the review step |
@@ -39,9 +41,9 @@ No ord node is contacted. There is no Bitcoin Core and no electrum server.
 | Broadcast | `POST https://mempool.space/signet/api/tx` with the raw hex |
 | Confirmation | `GET https://mempool.space/signet/api/tx/<txid>/status` |
 
-The commit transaction pays the taproot commit address. The page first shows a decoded unsigned commit: each input (txid, vout, amount, address), each output, the fee and fee rate, and the reveal plan. With a throwaway key, the page signs that commit itself after review. With a wallet, the page builds an unsigned PSBT from the payment address, skips outputs whose creating transaction reveals an inscription on vout 0, asks the wallet to sign without broadcasting, then finalizes and checks the amount, script, and fee. The signed commit and reveal are shown again before broadcast is enabled. The page never asks a wallet to broadcast. The reveal transaction spends that output on the script path and sends 10,000 sats to the destination, ord's default postage. Bitcoin Core's dust minimum for a taproot output is 330 sats. P2WPKH change is 294 sats. For a connected wallet the destination defaults to the ordinals address. The inscription id is `<reveal txid>i0`.
+The commit transaction pays the taproot commit address. The page first shows a decoded unsigned commit: each input (txid, vout, amount, address), each output, the fee and fee rate, the reveal plan, and the Tag 11 delegate when one is set. With a throwaway key, the page signs that commit itself after review. With a wallet, the page builds an unsigned PSBT from the payment address, skips outputs whose creating transaction reveals an inscription on vout 0, asks the wallet to sign without broadcasting, then finalizes and checks the amount, script, and fee. The signed commit and reveal are shown again before broadcast is enabled. The page never asks a wallet to broadcast. The reveal transaction spends that output on the script path and sends 10,000 sats to the destination, ord's default postage. Bitcoin Core's dust minimum for a taproot output is 330 sats. P2WPKH change is 294 sats. For a connected wallet the destination defaults to the ordinals address. The inscription id is `<reveal txid>i0`.
 
-The reveal private key stays in memory. It is not written to localStorage, sessionStorage, IndexedDB, URLs, or logs. Download recovery file is optional. The file contains the reveal private key. Anyone with it can spend the commit output. The recovery JSON holds the reveal key (WIF and hex), the reveal script, the commit address, optional Tag 5 metadata hex, and `network: "signet"`. The throwaway path also stores that funding key, labeled as the signet throwaway key. The wallet path does not. Recover stuck reveal loads that file, including an older file with no metadata, reads the commit address UTXO from mempool.space, and rebuilds or rebroadcasts only the reveal. If a commit is broadcast and its reveal is not, the page warns before you leave.
+The reveal private key stays in memory. It is not written to localStorage, sessionStorage, IndexedDB, URLs, or logs. Download recovery file is optional. The file contains the reveal private key. Anyone with it can spend the commit output. The recovery JSON holds the reveal key (WIF and hex), the reveal script, the commit address, optional Tag 5 metadata hex, optional Tag 11 delegate id, and `network: "signet"`. The throwaway path also stores that funding key, labeled as the signet throwaway key. The wallet path does not. Recover stuck reveal loads that file, including an older file with no metadata, reads the commit address UTXO from mempool.space, and rebuilds or rebroadcasts only the reveal. If a commit is broadcast and its reveal is not, the page warns before you leave.
 
 Wallet support is listed in [WALLETS.md](./WALLETS.md).
 

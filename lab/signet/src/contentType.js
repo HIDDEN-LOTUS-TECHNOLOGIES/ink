@@ -37,8 +37,9 @@ export function inscribeContentTypeForFile(filename, browserType) {
   return contentTypeForFile(filename, browserType);
 }
 
-export function assertBody(body) {
+export function assertBody(body, { allowEmpty = false } = {}) {
   if (!(body instanceof Uint8Array)) throw new Error('Content must be bytes.');
-  if (!body.length) throw new Error('Content is empty.');
+  // docs.ordinals.com/inscriptions/delegate.html: a delegate inscription may omit a body.
+  if (!body.length && !allowEmpty) throw new Error('Content is empty.');
   return body;
 }
